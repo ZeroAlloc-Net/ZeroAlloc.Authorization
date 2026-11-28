@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v2.3.1...v2.3.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* build the generator against Roslyn 5.0 so every .NET 10 SDK loads it ([#222](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/issues/222)) ([fb2e34a](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/commit/fb2e34ab8efbd3f27eb792550a6fbe6620da97e6))
+
 ## [2.3.1](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v2.3.0...v2.3.1) (2026-11-16)
 
 

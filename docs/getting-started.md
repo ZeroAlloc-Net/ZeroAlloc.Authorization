@@ -14,6 +14,8 @@ dotnet add package ZeroAlloc.Authorization
 
 Targets `net8.0`, `net9.0`, `net10.0`. AOT-compatible. The package bundles a Roslyn source generator — no separate `*.Generator` install.
 
+The generator needs the .NET 10 SDK 10.0.100 or later, or Visual Studio 2026 or later. It is built against Roslyn 5.0, and an older compiler skips it with warning CS9057, after which the generated code is missing. Versions 2.1.1 to 2.3.1 were built against Roslyn 5.9 and load only in SDK 10.0.4xx or later, and 2.0.0 to 2.1.0 against Roslyn 5.3; on an older .NET 10 SDK, use 2.3.2 or later.
+
 ## Write your first policy
 
 A policy is a class that implements `IAuthorizationPolicy` and is named with `[Policy("...")]`:

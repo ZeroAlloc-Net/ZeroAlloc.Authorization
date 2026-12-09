@@ -22,7 +22,7 @@ CI job `aot-smoke` in `ci.yml` (needs clang and zlib1g-dev):
 - `dotnet publish samples/ZeroAlloc.Authorization.AotSmoke/ZeroAlloc.Authorization.AotSmoke.csproj -r linux-x64 -c Release -o ./aot-out`
 - `./aot-out/ZeroAlloc.Authorization.AotSmoke`
 
-`$VERSION` in CI is the GitVersion SemVer (`dotnet dotnet-gitversion /output json /showvariable SemVer`). Locally any version works, for example `-p:Version=1.0.0-local`.
+`$VERSION` in CI is the version in `.release-please-manifest.json` plus a `-ci.<run number>` suffix. Locally any version works, for example `-p:Version=1.0.0-local`.
 
 Inner loop (verified locally, no CI job runs these as written):
 - `dotnet build ZeroAlloc.Authorization.slnx -c Release -p:Version=1.0.0-local`

@@ -2,6 +2,10 @@
 
 Source-generated authorization policies for any .NET host. Two NuGet packages ship from `src/`: `ZeroAlloc.Authorization` (the attributes, `ISecurityContext`, `IAuthorizationPolicy`, `AuthorizerFor<T>`; it also bundles the generator) and `ZeroAlloc.Authorization.Generator` (the Roslyn generator alone, for the split-package setup). Consumers are ASP.NET hosts, mediators and agent tool-call dispatchers. The library targets `net10.0` and `net11.0`; the generator targets `netstandard2.0`.
 
+## Product-line standards
+
+This repository is part of a .NET product line. Read the [product-line standards](https://github.com/MarcelRoozekrans/product-line/blob/main/standards.md) before changing anything: they hold the rules for every product, including how to build (a failing test first, the cause before a fix, build and test output before calling work done) and what may appear in commits, pull requests and issues. Build sessions do not use superpowers. This file adds what is specific to this repository.
+
 ## Layout
 - `src/ZeroAlloc.Authorization.Generator` emits the DI registration and one `AuthorizerFor<T>` dispatcher per request type. Its `ZAUTH001` to `ZAUTH009` diagnostics are tracked in `AnalyzerReleases.Shipped.md` and `AnalyzerReleases.Unshipped.md`.
 - `src/ZeroAlloc.Authorization/build` and `buildTransitive` hold MSBuild targets that ship in the packages. They filter the bundled and the standalone generator by consumer properties; the same DLL name exists in both packages, so the target order matters (see the comments in the targets before changing them).

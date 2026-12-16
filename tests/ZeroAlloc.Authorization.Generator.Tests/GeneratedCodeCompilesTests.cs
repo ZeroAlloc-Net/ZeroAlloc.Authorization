@@ -83,7 +83,7 @@ public sealed class GeneratedCodeCompilesTests
 
         var generated = RunAndCompile(source);
 
-        Assert.Contains("__p_Admin).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
+        Assert.Contains("__p).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class GeneratedCodeCompilesTests
 
         var generated = RunAndCompile(source);
 
-        Assert.Contains("__p_Admin).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
+        Assert.Contains("__p).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
     }
 
     [Theory]

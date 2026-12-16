@@ -64,11 +64,13 @@ net10.0:
 | AND chain, last policy denies | 0 B |
 | AND chain, all allow | 0 B |
 | `[RequireAnyPolicy]`, every policy denies | 128 B |
-| A policy that has not completed (single, or in a chain) | 192 B |
+| One `[RequirePolicy]`, policy has not completed | 0 B |
+| Chain of policies, one has not completed | 192 B |
 
 An any-of group where every policy denies builds its combined reason,
 `[A: reason] OR [B: reason]`, as one interpolated string. Formatting it lazily needs a new
-member on `AuthorizationFailure`, so it is not done yet. A policy that returns a task which has not
+member on `AuthorizationFailure`, so it is not done yet. A request with exactly one `[RequirePolicy]` returns the policy's own `ValueTask`, so a pending
+policy costs nothing there. With several policies, or an any-of group, a policy that has not
 completed makes the generated async method suspend, which allocates its state machine box once per
 call, however many policies the request has.
 

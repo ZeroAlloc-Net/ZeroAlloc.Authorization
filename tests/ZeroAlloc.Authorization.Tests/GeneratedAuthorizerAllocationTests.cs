@@ -35,10 +35,13 @@ public class GeneratedAuthorizerAllocationTests
     // It cannot be formatted lazily without a new public member on AuthorizationFailure.
     private const int AnyOfAllFail = 128;
 
-    // A policy that has not completed: the generated async method suspends, so the call
-    // allocates its state machine box, 192 B. The box is the same for one policy or a chain,
-    // because the locals of every policy live in the one generated method.
-    private const int PendingSingle = 192;
+    // One policy that has not completed: the authorizer returns the policy's own ValueTask, so the
+    // call allocates nothing. Was 192 B, the async state machine box.
+    private const int PendingSingle = 0;
+
+    // A chain with a pending policy: the generated async method suspends, so the call allocates
+    // its state machine box, 192 B. The box is the same for any chain length, because the locals
+    // of every policy live in the one generated method.
     private const int PendingChain = 192;
     private const int PendingBoth = 192;
 

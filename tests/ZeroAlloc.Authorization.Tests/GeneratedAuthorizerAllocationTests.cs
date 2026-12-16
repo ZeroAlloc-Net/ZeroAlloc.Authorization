@@ -19,8 +19,9 @@ public class GeneratedAuthorizerAllocationTests
     private const int Iterations = 1_000;
 
     // The gate makes as many calls as it needs to see a stable figure, so the number of calls is
-    // not known up front. An overwritten task shares its policy's gate and completes with the others.
-    private const int Ring = 4_096;
+    // not known up front: about 5,000 for the gate in TestHelpers 1.7.3. The buffer keeps every
+    // call, so each one is awaited before the provider is disposed, and its failure would show.
+    private const int Capacity = 32_768;
 
     private static readonly ISecurityContext Ctx = AnonymousSecurityContext.Instance;
 
@@ -74,17 +75,17 @@ public class GeneratedAuthorizerAllocationTests
         using (sp)
         using (scope)
         {
-            var tasks = new ValueTask<UnitResult<AuthorizationFailure>>[Ring];
+            var tasks = new ValueTask<UnitResult<AuthorizationFailure>>[Capacity];
             var next = 0;
             var bytes = AllocationGate.MeasureBytesPerCall(
-                Iterations, () => tasks[next++ % Ring] = authorizer.EvaluateAsync(Ctx));
+                Iterations, () => tasks[next++] = authorizer.EvaluateAsync(Ctx));
 
             Assert.True(bytes == budget, $"{label}: expected {budget} B per call, measured {bytes} B");
-            Assert.All(tasks.Take(Math.Min(next, Ring)), t => Assert.False(t.IsCompleted));
+            Assert.All(tasks.Take(next), t => Assert.False(t.IsCompleted));
             GatePending.Complete();
-            foreach (var t in tasks)
+            for (var i = 0; i < next; i++)
             {
-                Assert.True((await t.ConfigureAwait(false)).IsSuccess);
+                Assert.True((await tasks[i].ConfigureAwait(false)).IsSuccess);
             }
         }
     }

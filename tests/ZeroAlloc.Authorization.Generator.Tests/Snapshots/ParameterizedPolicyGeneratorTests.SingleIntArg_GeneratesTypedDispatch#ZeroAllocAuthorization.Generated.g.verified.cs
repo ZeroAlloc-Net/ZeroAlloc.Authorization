@@ -13,8 +13,8 @@ namespace ZeroAlloc.Authorization.Generated
             global::ZeroAlloc.Authorization.ISecurityContext ctx,
             global::System.Threading.CancellationToken ct = default)
         {
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy<int> __p_MinAge = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.MinAgePolicy>(_sp);
-            var __r_MinAge = await __p_MinAge.EvaluateAsync(ctx, 18, ct).ConfigureAwait(false);
+            global::MyApp.MinAgePolicy __p_MinAge = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.MinAgePolicy>(_sp);
+            var __r_MinAge = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy<int>)__p_MinAge).EvaluateAsync(ctx, 18, ct).ConfigureAwait(false);
             if (__r_MinAge.IsFailure) return __r_MinAge;
             return global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>.Success();
         }

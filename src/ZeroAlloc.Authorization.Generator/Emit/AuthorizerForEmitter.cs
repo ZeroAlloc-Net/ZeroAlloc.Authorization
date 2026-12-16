@@ -124,16 +124,14 @@ internal static class AuthorizerForEmitter
         var local = UniqueLocal(locals, Sanitize(name));
         var argList = FormatArgsForDispatch(args);
 
-        if (policy.Arity == 0)
-        {
-            sb.AppendLine($"            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
-        }
-        else
-        {
-            var genericParamList = string.Join(", ", System.Linq.Enumerable.Select(policy.TypeArgs, ta => ta.FullyQualifiedName));
-            sb.AppendLine($"            global::ZeroAlloc.Authorization.IAuthorizationPolicy<{genericParamList}> __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
-        }
-        sb.AppendLine($"            var __r_{local} = await __p_{local}.EvaluateAsync(ctx{argList}, ct).ConfigureAwait(false);");
+        // The local has the policy's own type so the JIT sees the exact type of a sealed policy and
+        // devirtualizes the call; the call goes through the interface so an explicit
+        // implementation still binds.
+        sb.AppendLine($"            {policy.FullyQualifiedTypeName} __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
+        var iface = policy.Arity == 0
+            ? "global::ZeroAlloc.Authorization.IAuthorizationPolicy"
+            : $"global::ZeroAlloc.Authorization.IAuthorizationPolicy<{string.Join(", ", System.Linq.Enumerable.Select(policy.TypeArgs, ta => ta.FullyQualifiedName))}>";
+        sb.AppendLine($"            var __r_{local} = await (({iface})__p_{local}).EvaluateAsync(ctx{argList}, ct).ConfigureAwait(false);");
         sb.AppendLine($"            if (__r_{local}.IsFailure) return __r_{local};");
     }
 
@@ -162,8 +160,8 @@ internal static class AuthorizerForEmitter
             var local = UniqueLocal(locals, Sanitize(name) + "_" + groupId);
             failureLocalNames.Add(local);
             failurePolicyNames.Add(name);
-            sb.AppendLine($"            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
-            sb.AppendLine($"            var __r_{local} = await __p_{local}.EvaluateAsync(ctx, ct).ConfigureAwait(false);");
+            sb.AppendLine($"            {policy.FullyQualifiedTypeName} __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
+            sb.AppendLine($"            var __r_{local} = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_{local}).EvaluateAsync(ctx, ct).ConfigureAwait(false);");
             sb.AppendLine($"            if (__r_{local}.IsSuccess) goto __or_pass_{groupId};");
         }
 

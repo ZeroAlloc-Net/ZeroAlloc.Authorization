@@ -6,7 +6,7 @@ sidebar_position: 4
 
 # Performance
 
-ZeroAlloc.Authorization is designed so that `IAuthorizationPolicy.EvaluateAsync` adds **zero heap allocation** on the happy path. That property is enforced at three layers — analyzers, an AOT smoke test, and a benchmark — so it cannot regress without one of them failing.
+ZeroAlloc.Authorization is designed so that `IAuthorizationPolicy.EvaluateAsync` adds **zero heap allocation** on the synchronous allow and deny paths of a generated authorizer. The exceptions are listed under [Allocation gates](#allocation-gates). That property is enforced at three layers — analyzers, an AOT smoke test, and a benchmark — so it cannot regress without one of them failing.
 
 ## Results
 
@@ -30,22 +30,50 @@ Each benchmark ran out of process in three launches, pinned to two performance c
 
 [`GeneratedAuthorizerBenchmarks`](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/benchmarks/ZeroAlloc.Authorization.Benchmarks/GeneratedAuthorizerBenchmarks.cs)
 calls the generator-emitted `AuthorizerFor<TRequest>.EvaluateAsync`, which is what a host calls.
-The baseline is a request with a single `[RequirePolicy]`.
+The baseline in that run was a request with a single `[RequirePolicy]`. The benchmark class now
+has a hand-written baseline instead (a call on a policy held in a field), so the ratios below
+are stale: re-run the benchmark to refresh them.
 
-| Method | Ratio | Launch range | Allocated |
+| Method | Ratio (stale) | Launch range | Allocated |
 |---|---:|---:|---:|
 | `[RequirePolicy]` | 1.00 | | 0 B |
 | `[RequireAnyPolicy]`, first policy allows | 1.12 | 1.03–1.30 | 0 B |
 | `[RequirePolicy("MinAge", 18)]`, parameterized | 0.91 | 0.85–1.04 | 0 B |
 
-An any-of group costs about a tenth more than a single policy, and a parameterized policy costs the
-same as a plain one within the launch spread. All three allocate nothing.
+All three allocate nothing. The ratios were measured against the single-policy generated call,
+before the generated code typed each policy local as the policy class.
 
 ### A policy called directly
 
 [`PolicyEvaluationBenchmarks`](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/benchmarks/ZeroAlloc.Authorization.Benchmarks/PolicyEvaluationBenchmarks.cs)
 calls `IAuthorizationPolicy.EvaluateAsync` on a role-check policy, with no generated dispatch. It
 has no baseline: **0 B** per call.
+
+---
+
+## Allocation gates
+
+[`GeneratedAuthorizerAllocationTests`](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/tests/ZeroAlloc.Authorization.Tests/GeneratedAuthorizerAllocationTests.cs)
+pins the exact bytes per call of the generated `AuthorizerFor<TRequest>.EvaluateAsync`, 64-bit,
+net10.0:
+
+| Path | Allocated |
+|---|---:|
+| Deny, single policy | 0 B |
+| AND chain, first policy denies | 0 B |
+| AND chain, last policy denies | 0 B |
+| AND chain, all allow | 0 B |
+| `[RequireAnyPolicy]`, every policy denies | 128 B |
+| A policy that has not completed (single, or in a chain) | 192 B |
+
+An any-of group where every policy denies builds its combined reason,
+`[A: reason] OR [B: reason]`, as one interpolated string. Formatting it lazily needs a new
+member on `AuthorizationFailure`, so it is not done yet. A policy that returns a task which has not
+completed makes the generated async method suspend, which allocates its state machine box once per
+call, however many policies the request has.
+
+Each policy is resolved from the `IServiceProvider` on every call, so a policy you register
+as transient gets a new instance per call.
 
 ---
 
@@ -67,7 +95,7 @@ Zero-allocation is enforced as a contract, not a hope. Three independent gates f
 
 1. **Build-time analyzers.** `<IsAotCompatible>true</IsAotCompatible>` is set on the main library project, which enables the IL2026/IL3050 trim and AOT analyzers. Any reflection regression (boxed enum, `Type.GetMethods`, dynamic dispatch on a non-AOT-friendly path) surfaces as a build warning treated as an error.
 2. **AOT smoke test in CI.** The `samples/ZeroAlloc.Authorization.AotSmoke/` console app is published with `PublishAot=true` on every CI run. It exercises `EvaluateAsync`, attribute reads, and anonymous-context construction. The job exits 0 only if the AOT publish succeeds and the binary executes without trimming-related runtime errors.
-3. **Allocation gate tests.** [`AllocationBudgetTests.cs`](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/tests/ZeroAlloc.Authorization.Tests/AllocationBudgetTests.cs) measures the whole `EvaluateAsync` call with `AllocationGate` on every test run and asserts a 0-byte budget for the allow and deny paths, a parameterized policy and an any-of group. A future commit that introduces a closure, boxes an enum, or wraps a `Task` fails the test run. The benchmarks report the same 0 B, but they do not gate anything.
+3. **Allocation gate tests.** [`AllocationBudgetTests.cs`](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/tests/ZeroAlloc.Authorization.Tests/AllocationBudgetTests.cs) measures the whole `EvaluateAsync` call with `AllocationGate` on every test run and asserts a 0-byte budget for the allow and deny paths of a hand-written policy, a parameterized policy and an any-of group; the generated authorizers are pinned in `GeneratedAuthorizerAllocationTests`. A future commit that introduces a closure, boxes an enum, or wraps a `Task` fails the test run. The benchmarks report the same 0 B, but they do not gate anything.
 
 The combination is what makes "zero allocation" a durable property of the package rather than a one-time measurement.
 

@@ -13,8 +13,8 @@ namespace ZeroAlloc.Authorization.Generated
             global::ZeroAlloc.Authorization.ISecurityContext ctx,
             global::System.Threading.CancellationToken ct = default)
         {
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy<string, int> __p_Permission = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.PermissionPolicy>(_sp);
-            var __r_Permission = await __p_Permission.EvaluateAsync(ctx, "read", 42, ct).ConfigureAwait(false);
+            global::MyApp.PermissionPolicy __p_Permission = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.PermissionPolicy>(_sp);
+            var __r_Permission = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy<string, int>)__p_Permission).EvaluateAsync(ctx, "read", 42, ct).ConfigureAwait(false);
             if (__r_Permission.IsFailure) return __r_Permission;
             return global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>.Success();
         }

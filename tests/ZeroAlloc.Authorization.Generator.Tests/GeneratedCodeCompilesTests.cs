@@ -83,7 +83,7 @@ public sealed class GeneratedCodeCompilesTests
 
         var generated = RunAndCompile(source);
 
-        Assert.Contains("__p_Admin.EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
+        Assert.Contains("__p_Admin).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class GeneratedCodeCompilesTests
 
         var generated = RunAndCompile(source);
 
-        Assert.Contains("__p_Admin.EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
+        Assert.Contains("__p_Admin).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -163,7 +163,7 @@ public sealed class GeneratedCodeCompilesTests
 
         var authorizers = generated.Split("class GeneratedAuthorizerFor_MyApp_Cmd").Length - 1;
         Assert.Equal(1, authorizers);
-        Assert.Contains("__p_Admin.EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
+        Assert.Contains("__p_Admin).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
         Assert.Contains("// OR group MyApp_Cmd_g1", generated, StringComparison.Ordinal);
     }
 

@@ -30,18 +30,24 @@ Each benchmark ran out of process in three launches, pinned to two performance c
 
 [`GeneratedAuthorizerBenchmarks`](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/benchmarks/ZeroAlloc.Authorization.Benchmarks/GeneratedAuthorizerBenchmarks.cs)
 calls the generator-emitted `AuthorizerFor<TRequest>.EvaluateAsync`, which is what a host calls.
-The baseline in that run was a request with a single `[RequirePolicy]`. The benchmark class now
-has a hand-written baseline instead (a call on a policy held in a field), so the ratios below
-are stale: re-run the benchmark to refresh them.
+Re-measured on a dedicated machine: 12th Gen Intel Core i9-12900HK laptop, Windows 11
+10.0.26300, .NET SDK 11.0.101 running .NET 10.0.16, BenchmarkDotNet 0.15.8, on AC power in the
+high performance plan, three launches, not pinned to cores, with a few desktop apps open. The
+benchmark class has a hand-written baseline, a call on a policy held in a field. That baseline
+takes between 0.04 and 1.1 ns per call and flips between those values from launch to launch, which
+is below what BenchmarkDotNet can resolve, so no ratio against it is published. The rows are
+compared with the single `[RequirePolicy]` call from the same run instead.
 
-| Method | Ratio (stale) | Launch range | Allocated |
+| Method | Ratio to single `[RequirePolicy]` | Launch range | Allocated |
 |---|---:|---:|---:|
+| Hand-written, policy in a field | not published | | 0 B |
 | `[RequirePolicy]` | 1.00 | | 0 B |
-| `[RequireAnyPolicy]`, first policy allows | 1.12 | 1.03–1.30 | 0 B |
-| `[RequirePolicy("MinAge", 18)]`, parameterized | 0.91 | 0.85–1.04 | 0 B |
+| `[RequireAnyPolicy]`, first policy allows | 1.26 | 1.23–1.31 | 0 B |
+| `[RequirePolicy("MinAge", 18)]`, parameterized | 0.69 | 0.54–0.79 | 0 B |
 
-All three allocate nothing. The ratios were measured against the single-policy generated call,
-before the generated code typed each policy local as the policy class.
+All four allocate nothing. The parameterized row is multimodal and its range is wide, so read it as
+"faster than the single-policy call", not as a precise figure. The generated call also resolves each policy from the `IServiceProvider` on every call, as
+described under [Allocation gates](#allocation-gates); that cost is not isolated here.
 
 ### A policy called directly
 

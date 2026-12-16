@@ -85,6 +85,8 @@ internal static class AuthorizerForEmitter
         sb.AppendLine("        private readonly global::System.IServiceProvider _sp;");
         sb.AppendLine($"        public GeneratedAuthorizerFor_{req.SafeIdentifier}(global::System.IServiceProvider sp) => _sp = sp;");
         sb.AppendLine();
+        if (TryEmitForwarding(sb, req, policiesByName)) return;
+
         sb.AppendLine("        public override async global::System.Threading.Tasks.ValueTask<global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>> EvaluateAsync(");
         sb.AppendLine("            global::ZeroAlloc.Authorization.ISecurityContext ctx,");
         sb.AppendLine("            global::System.Threading.CancellationToken ct = default)");
@@ -110,6 +112,61 @@ internal static class AuthorizerForEmitter
         sb.AppendLine();
     }
 
+    /// <summary>
+    /// A request with exactly one valid [RequirePolicy] returns the policy's own ValueTask, so a
+    /// pending policy costs no async state machine. The outcomes of the async form are kept: a
+    /// synchronous throw is a faulted ValueTask, a synchronous OperationCanceledException a
+    /// canceled one that carries the original instance.
+    /// </summary>
+    private static bool TryEmitForwarding(
+        StringBuilder sb,
+        RequireInfo req,
+        IReadOnlyDictionary<string, PolicyInfo> policiesByName)
+    {
+        if (req.Groups.Count != 1 || req.Groups[0].Kind != RequireGroupKind.All) return false;
+        var group = req.Groups[0];
+        if (!policiesByName.TryGetValue(group.PolicyNames[0], out var policy)) return false;
+        var args = group.Args[0];
+        if (ValidateArgShape(args, policy) is not null) return false;
+
+        const string result = "global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>";
+        var iface = PolicyInterface(policy);
+        sb.AppendLine($"        public override global::System.Threading.Tasks.ValueTask<{result}> EvaluateAsync(");
+        sb.AppendLine("            global::ZeroAlloc.Authorization.ISecurityContext ctx,");
+        sb.AppendLine("            global::System.Threading.CancellationToken ct = default)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            try");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                {policy.FullyQualifiedTypeName} __p = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
+        sb.AppendLine($"                return (({iface})__p).EvaluateAsync(ctx{FormatArgsForDispatch(args)}, ct);");
+        sb.AppendLine("            }");
+        sb.AppendLine("            catch (global::System.OperationCanceledException __oce)");
+        sb.AppendLine("            {");
+        sb.AppendLine("                return __Canceled(__oce);");
+        sb.AppendLine("            }");
+        sb.AppendLine("            catch (global::System.Exception __ex)");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                return global::System.Threading.Tasks.ValueTask.FromException<{result}>(__ex);");
+        sb.AppendLine("            }");
+        sb.AppendLine("        }");
+        sb.AppendLine();
+        // Awaits nothing and throws the caught instance, so the ValueTask is canceled and awaiting
+        // it rethrows that same exception, as an async method that threw it would.
+        sb.AppendLine($"        private static async global::System.Threading.Tasks.ValueTask<{result}> __Canceled(global::System.OperationCanceledException ex)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            await global::System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);");
+        sb.AppendLine("            throw ex;");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        return true;
+    }
+
+    private static string PolicyInterface(PolicyInfo policy)
+        => policy.Arity == 0
+            ? "global::ZeroAlloc.Authorization.IAuthorizationPolicy"
+            : $"global::ZeroAlloc.Authorization.IAuthorizationPolicy<{string.Join(", ", System.Linq.Enumerable.Select(policy.TypeArgs, ta => ta.FullyQualifiedName))}>";
+
     private static void EmitAllGroup(
         StringBuilder sb,
         RequireGroup group,
@@ -124,16 +181,14 @@ internal static class AuthorizerForEmitter
         var local = UniqueLocal(locals, Sanitize(name));
         var argList = FormatArgsForDispatch(args);
 
-        if (policy.Arity == 0)
-        {
-            sb.AppendLine($"            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
-        }
-        else
-        {
-            var genericParamList = string.Join(", ", System.Linq.Enumerable.Select(policy.TypeArgs, ta => ta.FullyQualifiedName));
-            sb.AppendLine($"            global::ZeroAlloc.Authorization.IAuthorizationPolicy<{genericParamList}> __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
-        }
-        sb.AppendLine($"            var __r_{local} = await __p_{local}.EvaluateAsync(ctx{argList}, ct).ConfigureAwait(false);");
+        // The local has the policy's own type so the JIT sees the exact type of a sealed policy and
+        // devirtualizes the call; the call goes through the interface so an explicit
+        // implementation still binds.
+        sb.AppendLine($"            {policy.FullyQualifiedTypeName} __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
+        var iface = policy.Arity == 0
+            ? "global::ZeroAlloc.Authorization.IAuthorizationPolicy"
+            : $"global::ZeroAlloc.Authorization.IAuthorizationPolicy<{string.Join(", ", System.Linq.Enumerable.Select(policy.TypeArgs, ta => ta.FullyQualifiedName))}>";
+        sb.AppendLine($"            var __r_{local} = await (({iface})__p_{local}).EvaluateAsync(ctx{argList}, ct).ConfigureAwait(false);");
         sb.AppendLine($"            if (__r_{local}.IsFailure) return __r_{local};");
     }
 
@@ -162,8 +217,8 @@ internal static class AuthorizerForEmitter
             var local = UniqueLocal(locals, Sanitize(name) + "_" + groupId);
             failureLocalNames.Add(local);
             failurePolicyNames.Add(name);
-            sb.AppendLine($"            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
-            sb.AppendLine($"            var __r_{local} = await __p_{local}.EvaluateAsync(ctx, ct).ConfigureAwait(false);");
+            sb.AppendLine($"            {policy.FullyQualifiedTypeName} __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
+            sb.AppendLine($"            var __r_{local} = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_{local}).EvaluateAsync(ctx, ct).ConfigureAwait(false);");
             sb.AppendLine($"            if (__r_{local}.IsSuccess) goto __or_pass_{groupId};");
         }
 

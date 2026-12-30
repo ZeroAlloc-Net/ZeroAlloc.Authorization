@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.3](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v3.0.2...v3.0.3) (2026-12-30)
+
+
+### Bug Fixes
+
+* reject a generic [Policy] class with ZAUTH010 ([#249](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/issues/249)) ([46aa7c1](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/commit/46aa7c18a0f541d9566804edc924aee3a21fb226))
+
 ## [3.0.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v3.0.1...v3.0.2) (2026-12-30)
 
 

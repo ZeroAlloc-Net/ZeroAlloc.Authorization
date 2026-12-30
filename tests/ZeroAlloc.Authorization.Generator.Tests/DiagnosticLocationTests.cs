@@ -91,6 +91,12 @@ public sealed class DiagnosticLocationTests
                 => new(UnitResult<AuthorizationFailure>.Success());
         }
         """)]
+    // ZAUTH010: the [Policy] class identifier.
+    [InlineData("ZAUTH010", Prelude + """
+        [Policy("tenant")]
+        public sealed class [|TenantPolicy|]<T> : IAuthorizationPolicy
+        {
+        """ + "\n" + Evaluate + "\n}\n")]
     public void Diagnostic_IsReportedAtItsSourceLocation(string id, string markedSource)
     {
         var (source, spans) = Unmark(markedSource);

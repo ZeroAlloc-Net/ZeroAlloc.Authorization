@@ -52,7 +52,7 @@ internal sealed record ReferenceScan(
             var known = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in policies)
             {
-                if (p.Policy is { } policy) known.Add(policy.PolicyName);
+                known.Add(p.Policy.PolicyName);
             }
             var kept = new List<RequireDiscovery>(requires.Count);
             foreach (var r in requires)

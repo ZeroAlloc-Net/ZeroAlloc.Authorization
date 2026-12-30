@@ -88,7 +88,7 @@ the reference. See [Host integration](https://github.com/ZeroAlloc-Net/ZeroAlloc
 - **Mediator integration:** [ZeroAlloc.Mediator.Authorization](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mediator/tree/main/src/ZeroAlloc.Mediator.Authorization) runs these policies as a pipeline behavior before the handler of any request that carries `[RequirePolicy]`.
 - **Used by** [AI.Sentinel](https://github.com/MarcelRoozekrans/AI.Sentinel) for tool-call authorization of `IChatClient`-based agents.
 
-Diagnostics `ZAUTH001`–`ZAUTH009` are listed in [Getting started](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/docs/getting-started.md#generator-diagnostics).
+Diagnostics `ZAUTH001`–`ZAUTH010` are listed in [Getting started](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/docs/getting-started.md#generator-diagnostics).
 
 ## Performance
 

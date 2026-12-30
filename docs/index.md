@@ -43,7 +43,7 @@ The package is the full stack — contract types **plus** a bundled Roslyn gener
 - Five contract types: `ISecurityContext`, `IAuthorizationPolicy`, `[Policy]`, `[RequirePolicy]`, `AnonymousSecurityContext`.
 - One dispatcher base: `AuthorizerFor<TRequest>` (abstract; the generator emits concrete subclasses).
 - One generator-emitted DI extension: `services.AddZeroAllocAuthorization()`, always generated, which registers the policies, the authorizers and a `ZeroAllocAuthorizationMarker` that hosts probe for.
-- Nine compile-time diagnostics: `ZAUTH001`–`ZAUTH009`.
+- Ten compile-time diagnostics: `ZAUTH001`–`ZAUTH010`.
 - v2.1 extensions: `[RequireAnyPolicy]` (OR composition),
   `IAuthorizationPolicy<T1...>` (parameterized policies, arity 1–3), and
   `IResourceSecurityContext<TResource>` (resource-based authorization,
@@ -80,6 +80,7 @@ If you need an integration that does not exist yet, write a host. The dispatch s
 - [`ZAUTH007`](diagnostics/ZAUTH007.md) — `[RequirePolicy]` argument shape doesn't match policy interface (Error).
 - [`ZAUTH008`](diagnostics/ZAUTH008.md) — `[Policy]` class implements multiple `IAuthorizationPolicy` variants (Error).
 - [`ZAUTH009`](diagnostics/ZAUTH009.md) — invalid `ZeroAllocAuthorizationRegistration` value (Warning).
+- [`ZAUTH010`](diagnostics/ZAUTH010.md) — generic `[Policy]` class (Error).
 
 ---
 

@@ -57,7 +57,8 @@ internal static class AuthorizerForEmitter
         if (group.Kind == RequireGroupKind.All)
         {
             var name = group.PolicyNames[0];
-            if (policiesByName.TryGetValue(name, out var policy) && ValidateArgShape(group.Args[0], policy) is { } error)
+            if (policiesByName.TryGetValue(name, out var policy) && policy.HasSignature
+                && ValidateArgShape(group.Args[0], policy) is { } error)
             {
                 yield return (name, error);
             }

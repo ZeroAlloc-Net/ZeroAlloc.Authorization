@@ -48,7 +48,7 @@ internal static class PolicySymbolWalker
             {
                 if (ProcessType(type, context) is not { } found) return;
                 if (IsUsable(type, within, compilation)) results.Add(found);
-                else if (found.Policy is { } policy) inaccessibleNames.Add(policy.PolicyName);
+                else inaccessibleNames.Add(found.Policy.PolicyName);
             }, ct);
         }
         return new EquatableArray<PolicyDiscovery>(results.ToArray());
@@ -139,7 +139,7 @@ internal static class PolicySymbolWalker
         return null;
     }
 
-    // ZAUTH003, ZAUTH004 and ZAUTH008 are about the class, and are reported at its identifier.
+    // ZAUTH003, ZAUTH004, ZAUTH008 and ZAUTH010 are about the class, and are reported at its identifier.
     private static PolicyDiscovery? ProcessType(INamedTypeSymbol type, WalkContext context)
     {
         var policyAttribute = FindPolicyAttribute(type, context.PolicyAttr);
@@ -152,24 +152,9 @@ internal static class PolicySymbolWalker
         var match = FindPolicyInterfaces(type, context.PolicyInterfaces);
         var typeLocation = SourceLocations.Of(type, context.Compilation);
 
-        // ZAUTH003: [Policy] class must implement IAuthorizationPolicy (any variant).
-        if (match.VariantsCount == 0)
+        if (Rejection(type, match, policyName, fqn, typeLocation) is { } rejection)
         {
-            return Rejected(fqn, DiagnosticInfo.Create(
-                Descriptors.PolicyDoesNotImplementInterface,
-                typeLocation,
-                fqn));
-        }
-
-        // ZAUTH008: implementing more than one IAuthorizationPolicy variant is ambiguous.
-        if (match.VariantsCount > 1)
-        {
-            return Rejected(fqn, DiagnosticInfo.Create(
-                Descriptors.PolicyImplementsMultipleVariants,
-                typeLocation,
-                policyName,
-                fqn,
-                match.VariantsLabel));
+            return Rejected(fqn, policyName, policyAttribute, context, rejection);
         }
 
         var diagnostics = EquatableArray<DiagnosticInfo>.Empty;
@@ -197,10 +182,69 @@ internal static class PolicySymbolWalker
             arity,
             new EquatableArray<TypeRef>(typeArgs),
             instantiable,
+            HasSignature: true,
             SourceLocations.Of(policyAttribute, context.Compilation));
         return new PolicyDiscovery(fqn, policy, diagnostics);
     }
 
-    private static PolicyDiscovery Rejected(string fqn, DiagnosticInfo diagnostic) =>
-        new(fqn, null, new EquatableArray<DiagnosticInfo>(new[] { diagnostic }));
+    // Why the type cannot be a policy at all, or null when it can.
+    private static DiagnosticInfo? Rejection(
+        INamedTypeSymbol type,
+        InterfaceMatch match,
+        string policyName,
+        string fqn,
+        LocationInfo? typeLocation)
+    {
+        // ZAUTH003: [Policy] class must implement IAuthorizationPolicy (any variant).
+        if (match.VariantsCount == 0)
+        {
+            return DiagnosticInfo.Create(Descriptors.PolicyDoesNotImplementInterface, typeLocation, fqn);
+        }
+
+        // ZAUTH008: implementing more than one IAuthorizationPolicy variant is ambiguous.
+        if (match.VariantsCount > 1)
+        {
+            return DiagnosticInfo.Create(
+                Descriptors.PolicyImplementsMultipleVariants,
+                typeLocation,
+                policyName,
+                fqn,
+                match.VariantsLabel);
+        }
+
+        // ZAUTH010: the generated code cannot name the class without type arguments, and a policy
+        // name cannot pick them.
+        return IsGenericOrNestedInGeneric(type)
+            ? DiagnosticInfo.Create(Descriptors.PolicyIsGeneric, typeLocation, policyName, fqn)
+            : null;
+    }
+
+    private static bool IsGenericOrNestedInGeneric(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            if (current.Arity > 0) return true;
+        }
+        return false;
+    }
+
+    // A rejected policy keeps its name, so the requests that use it are not reported as naming an
+    // unknown policy too. It is never registered, and the authorizers of those requests deny.
+    private static PolicyDiscovery Rejected(
+        string fqn,
+        string policyName,
+        AttributeData policyAttribute,
+        WalkContext context,
+        DiagnosticInfo diagnostic)
+    {
+        var policy = new PolicyInfo(
+            fqn,
+            policyName,
+            Arity: 0,
+            EquatableArray<TypeRef>.Empty,
+            IsInstantiable: false,
+            HasSignature: false,
+            SourceLocations.Of(policyAttribute, context.Compilation));
+        return new PolicyDiscovery(fqn, policy, new EquatableArray<DiagnosticInfo>(new[] { diagnostic }));
+    }
 }

@@ -80,4 +80,12 @@ internal static class Descriptors
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor PolicyIsGeneric = new(
+        id: "ZAUTH010",
+        title: "[Policy] class is generic",
+        messageFormat: "[Policy(\"{0}\")] class '{1}' is generic or nested in a generic type. A policy is resolved by its name, which cannot pick a type argument; put [Policy] on a closed, non-generic class, for example one that derives from this one.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
 }

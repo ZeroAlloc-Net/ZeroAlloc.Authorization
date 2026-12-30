@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using Microsoft.CodeAnalysis.CSharp;
 using ZeroAlloc.Authorization.Generator.Diagnostics;
 using ZeroAlloc.Authorization.Generator.Discovery;
 
@@ -57,7 +58,8 @@ internal static class AuthorizerForEmitter
         if (group.Kind == RequireGroupKind.All)
         {
             var name = group.PolicyNames[0];
-            if (policiesByName.TryGetValue(name, out var policy) && ValidateArgShape(group.Args[0], policy) is { } error)
+            if (policiesByName.TryGetValue(name, out var policy) && policy.HasSignature
+                && ValidateArgShape(group.Args[0], policy) is { } error)
             {
                 yield return (name, error);
             }
@@ -85,6 +87,7 @@ internal static class AuthorizerForEmitter
         sb.AppendLine("        private readonly global::System.IServiceProvider _sp;");
         sb.AppendLine($"        public GeneratedAuthorizerFor_{req.SafeIdentifier}(global::System.IServiceProvider sp) => _sp = sp;");
         sb.AppendLine();
+        if (TryEmitDenial(sb, req, policiesByName)) return;
         if (TryEmitForwarding(sb, req, policiesByName)) return;
 
         sb.AppendLine("        public override async global::System.Threading.Tasks.ValueTask<global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>> EvaluateAsync(");
@@ -110,6 +113,45 @@ internal static class AuthorizerForEmitter
         sb.AppendLine("        }");
         sb.AppendLine("    }");
         sb.AppendLine();
+    }
+
+    /// <summary>
+    /// A request that names a rejected policy gets an authorizer that denies. A missing one would
+    /// not do: a host takes it to mean that the request needs no policy, so the request would run
+    /// unchecked where the policy's error is suppressed.
+    /// </summary>
+    private static bool TryEmitDenial(
+        StringBuilder sb,
+        RequireInfo req,
+        IReadOnlyDictionary<string, PolicyInfo> policiesByName)
+    {
+        if (RejectedPolicyName(req, policiesByName) is not { } name) return false;
+
+        const string failure = "global::ZeroAlloc.Authorization.AuthorizationFailure";
+        const string result = "global::ZeroAlloc.Results.UnitResult<" + failure + ">";
+        var reason = SymbolDisplay.FormatLiteral(
+            $"Policy '{name}' was rejected by the source generator, so this request is always denied.",
+            quote: true);
+        sb.AppendLine($"        public override global::System.Threading.Tasks.ValueTask<{result}> EvaluateAsync(");
+        sb.AppendLine("            global::ZeroAlloc.Authorization.ISecurityContext ctx,");
+        sb.AppendLine("            global::System.Threading.CancellationToken ct = default)");
+        sb.AppendLine($"            => new({result}.Failure(");
+        sb.AppendLine($"                new {failure}({failure}.DefaultDenyCode, {reason})));");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        return true;
+    }
+
+    private static string? RejectedPolicyName(RequireInfo req, IReadOnlyDictionary<string, PolicyInfo> policiesByName)
+    {
+        foreach (var group in req.Groups)
+        {
+            foreach (var name in group.PolicyNames)
+            {
+                if (policiesByName.TryGetValue(name, out var policy) && !policy.IsInstantiable) return name;
+            }
+        }
+        return null;
     }
 
     /// <summary>

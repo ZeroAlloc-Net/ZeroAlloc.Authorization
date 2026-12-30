@@ -45,7 +45,7 @@ public sealed class AdminOnlyPolicy : IAuthorizationPolicy
 }
 ```
 
-The class must implement `IAuthorizationPolicy`. If it does not, the generator emits `ZAUTH003` at compile time. Abstract or static `[Policy]` classes emit `ZAUTH004`. Two `[Policy("X")]` declarations with the same name emit `ZAUTH002`.
+The class must implement `IAuthorizationPolicy`. If it does not, the generator emits `ZAUTH003` at compile time. Abstract or static `[Policy]` classes emit `ZAUTH004`. A generic class, or one nested in a generic type, emits [`ZAUTH010`](diagnostics/ZAUTH010.md). Two `[Policy("X")]` declarations with the same name emit `ZAUTH002`.
 
 ## [RequirePolicy]
 
@@ -129,7 +129,7 @@ See [OR composition](core-concepts/or-composition.md).
 
 ## Generator diagnostics
 
-Nine compile-time diagnostics flag wiring mistakes before runtime:
+Ten compile-time diagnostics flag wiring mistakes before runtime:
 
 | ID | Severity | Fires when |
 |---|---|---|
@@ -142,6 +142,7 @@ Nine compile-time diagnostics flag wiring mistakes before runtime:
 | [`ZAUTH007`](diagnostics/ZAUTH007.md) | Error | `[RequirePolicy("Name", ...)]` arg shape (arity or type) doesn't match the `[Policy]` class's interface. |
 | [`ZAUTH008`](diagnostics/ZAUTH008.md) | Error | A `[Policy]` class implements multiple `IAuthorizationPolicy` variants. |
 | [`ZAUTH009`](diagnostics/ZAUTH009.md) | Warning | The `ZeroAllocAuthorizationRegistration` MSBuild property is neither `public` nor `internal`. |
+| [`ZAUTH010`](diagnostics/ZAUTH010.md) | Error | A `[Policy]` class is generic or nested in a generic type. |
 
 ### Release tracking
 

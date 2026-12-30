@@ -87,7 +87,7 @@ public sealed class AdminOnlyPolicy : IAuthorizationPolicy { /* ... */ }
 
 The string is the registration name — the generator uses it to map `[RequirePolicy("AdminOnly")]` references back to this class. One name per class, and derived classes do not inherit the registration; if a subclass is its own policy it must declare its own `[Policy("...")]`. See [attributes](../attributes.md) for the full property table.
 
-A `[Policy]` class must implement `IAuthorizationPolicy` (`ZAUTH003` fires otherwise). It must be instantiable — abstract or static classes fire `ZAUTH004`. Two `[Policy("X")]` declarations with the same name fire `ZAUTH002`.
+A `[Policy]` class must implement `IAuthorizationPolicy` (`ZAUTH003` fires otherwise). It must be instantiable — abstract or static classes fire `ZAUTH004`, and generic classes, or classes nested in a generic type, fire [`ZAUTH010`](../diagnostics/ZAUTH010.md). Two `[Policy("X")]` declarations with the same name fire `ZAUTH002`.
 
 ---
 

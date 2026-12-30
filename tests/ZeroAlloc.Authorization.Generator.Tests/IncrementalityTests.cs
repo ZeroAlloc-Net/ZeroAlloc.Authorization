@@ -49,6 +49,13 @@ public sealed class IncrementalityTests
 
         [Policy("broken")]
         public sealed class BrokenPolicy { }
+
+        [Policy("generic")]
+        public sealed class GenericPolicy<T> : IAuthorizationPolicy
+        {
+            public ValueTask<UnitResult<AuthorizationFailure>> EvaluateAsync(ISecurityContext ctx, CancellationToken ct = default)
+                => new(UnitResult<AuthorizationFailure>.Success());
+        }
         """;
 
     private const string RequestFile = """
@@ -93,6 +100,7 @@ public sealed class IncrementalityTests
 
         Assert.Equal(Generated(first), Generated(second));
         Assert.Equal(Describe(first.Diagnostics), Describe(second.Diagnostics));
+        Assert.Contains(second.Diagnostics, d => string.Equals(d.Id, "ZAUTH010", StringComparison.Ordinal));
 
         var steps = second.Results[0].TrackedSteps;
         foreach (var name in TrackedSteps)

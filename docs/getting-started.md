@@ -124,7 +124,7 @@ public ValueTask<UnitResult<AuthorizationFailure>> EvaluateAsync(
 
 ## Generator diagnostics
 
-The generator emits nine compile-time diagnostics to catch wiring mistakes before they hit production:
+The generator emits ten compile-time diagnostics to catch wiring mistakes before they hit production:
 
 | ID | Fires when |
 |---|---|
@@ -137,6 +137,7 @@ The generator emits nine compile-time diagnostics to catch wiring mistakes befor
 | [`ZAUTH007`](diagnostics/ZAUTH007.md) | `[RequirePolicy("X", ...)]` arguments don't match the shape of the policy's `IAuthorizationPolicy<…>` interface. |
 | [`ZAUTH008`](diagnostics/ZAUTH008.md) | A `[Policy]` class implements more than one `IAuthorizationPolicy` variant. |
 | [`ZAUTH009`](diagnostics/ZAUTH009.md) | The `ZeroAllocAuthorizationRegistration` MSBuild property is neither `public` nor `internal`. Warning. |
+| [`ZAUTH010`](diagnostics/ZAUTH010.md) | A `[Policy]` class is generic or nested in a generic type. |
 
 ## Next
 

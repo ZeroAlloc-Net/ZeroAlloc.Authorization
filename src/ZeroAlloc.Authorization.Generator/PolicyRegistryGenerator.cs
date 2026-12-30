@@ -120,43 +120,15 @@ public sealed class PolicyRegistryGenerator : IIncrementalGenerator
         var isEmpty = input.Policies.Count == 0 && input.Requires.Count == 0;
         if (isEmpty && (!environment.HasDependencyInjection || environment.ReferencedRegistrationExists)) return;
 
-        var byName = BuildPolicyByNameMap(input.Policies);
-        var requires = WithoutRejectedPolicies(input.Requires, byName);
-        var authorizers = AuthorizerForEmitter.Emit(requires, byName);
+        var authorizers = AuthorizerForEmitter.Emit(input.Requires, BuildPolicyByNameMap(input.Policies));
 
         // A compilation that declares nothing itself registers only what its references declare.
         // That is the business of the app that calls it, so the registration stays internal: a
         // public one would put another assembly's policies on a library's surface, fail its
         // documentation check, and make an app's own call ambiguous, CS0121.
-        var registration = DIRegistrationEmitter.Emit(input.Policies, requires, options.AccessibilityFor(isEmpty || !input.DeclaresOwn));
+        var registration = DIRegistrationEmitter.Emit(input.Policies, input.Requires, options.AccessibilityFor(isEmpty || !input.DeclaresOwn));
 
         spc.AddSource("ZeroAllocAuthorization.Generated.g.cs", SourceText.From(authorizers + registration, System.Text.Encoding.UTF8));
-    }
-
-    // A request that names a rejected policy gets no authorizer: one that skipped the check would
-    // allow what the policy should deny, if the policy's error is suppressed.
-    private static List<RequireInfo> WithoutRejectedPolicies(
-        IReadOnlyList<RequireInfo> requires,
-        IReadOnlyDictionary<string, PolicyInfo> byName)
-    {
-        var kept = new List<RequireInfo>(requires.Count);
-        foreach (var require in requires)
-        {
-            if (!NamesRejectedPolicy(require, byName)) kept.Add(require);
-        }
-        return kept;
-    }
-
-    private static bool NamesRejectedPolicy(RequireInfo require, IReadOnlyDictionary<string, PolicyInfo> byName)
-    {
-        foreach (var group in require.Groups)
-        {
-            foreach (var name in group.PolicyNames)
-            {
-                if (byName.TryGetValue(name, out var policy) && !policy.IsInstantiable) return true;
-            }
-        }
-        return false;
     }
 
     private static EquatableArray<DiagnosticInfo> Diagnose(AuthorizationModel model)

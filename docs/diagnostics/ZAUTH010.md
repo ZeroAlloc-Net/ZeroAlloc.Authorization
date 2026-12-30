@@ -49,7 +49,7 @@ public sealed class OrderTenantPolicy : TenantPolicy<Order>;
 
 ## Requests that name a rejected policy
 
-The generator emits no `AuthorizerFor<T>` for a request that names a policy it
-rejected, with this error or with `ZAUTH003`, `ZAUTH004` or `ZAUTH008`. If you
-suppress the error, resolving that authorizer fails instead of allowing the
-request without the check.
+The `AuthorizerFor<T>` of a request that names a policy the generator rejected,
+with this error or with `ZAUTH003`, `ZAUTH004` or `ZAUTH008`, always denies. If
+you suppress the error, the request is refused with `policy.deny` rather than
+run without the check.

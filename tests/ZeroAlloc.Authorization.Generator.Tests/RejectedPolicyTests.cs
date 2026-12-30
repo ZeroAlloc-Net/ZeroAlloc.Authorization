@@ -1,14 +1,16 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using ZeroAlloc.Results;
 
 namespace ZeroAlloc.Authorization.Generator.Tests;
 
 /// <summary>
 /// A [Policy] class the generator rejects gets its own error and nothing else: the generated code
-/// still compiles, the policy is not registered, a request that needs it gets no authorizer, and
-/// its name is not reported as unknown.
+/// still compiles, the policy is not registered, the authorizer of a request that needs it denies,
+/// and its name is not reported as unknown.
 /// </summary>
 public sealed class RejectedPolicyTests
 {
@@ -95,16 +97,23 @@ public sealed class RejectedPolicyTests
             public ValueTask<UnitResult<AuthorizationFailure>> EvaluateAsync(ISecurityContext ctx, int a, CancellationToken ct = default)
                 => new(UnitResult<AuthorizationFailure>.Success());
         """ + "\n" + Evaluate + "\n}", "ZAUTH008")]
-    public void RejectedPolicy_ReportsItsErrorOnly_AndIsLeftOutOfTheGeneratedCode(string policy, string id)
+    public async Task RejectedPolicy_ReportsItsErrorOnly_AndItsRequestsAreDenied(string policy, string id)
     {
-        var (diagnostics, errors, generated) = Run(Compile(Prelude + policy + Requests));
+        var (diagnostics, errors, generated, assembly) = Run(Compile(Prelude + policy + Requests));
 
         Assert.True(errors.Length == 0, string.Join("\n", errors));
         Assert.Equal(id, Assert.Single(diagnostics).Id);
         Assert.DoesNotContain("TenantPolicy", generated, StringComparison.Ordinal);
-        // No authorizer rather than one that skips the check.
-        Assert.DoesNotContain("NeedsTenant", generated, StringComparison.Ordinal);
-        Assert.DoesNotContain("NeedsEither", generated, StringComparison.Ordinal);
+        // An authorizer that denies, not a missing one: a host takes no authorizer to mean that the
+        // request needs no policy, so it would run unchecked if the error is suppressed.
+        foreach (var request in new[] { "NeedsTenant", "NeedsEither" })
+        {
+            Assert.Contains($"AuthorizerFor<global::MyApp.{request}>, ", generated, StringComparison.Ordinal);
+            var result = await EvaluateAuthorizer(assembly!, "GeneratedAuthorizerFor_MyApp_" + request);
+            Assert.True(result.IsFailure);
+            Assert.Equal(AuthorizationFailure.DefaultDenyCode, result.Error.Code);
+            Assert.Contains("'tenant'", result.Error.Reason, StringComparison.Ordinal);
+        }
         Assert.Contains("class GeneratedAuthorizerFor_MyApp_NeedsAdmin", generated, StringComparison.Ordinal);
         Assert.Contains("AddScoped<global::MyApp.AdminPolicy>", generated, StringComparison.Ordinal);
     }
@@ -112,7 +121,7 @@ public sealed class RejectedPolicyTests
     [Fact]
     public void ZAUTH010_SaysWhyAndWhatToDo()
     {
-        var (diagnostics, _, _) = Run(Compile(Prelude + """
+        var (diagnostics, _, _, _) = Run(Compile(Prelude + """
             [Policy("tenant")]
             public sealed class TenantPolicy<T> : IAuthorizationPolicy
             {
@@ -132,7 +141,7 @@ public sealed class RejectedPolicyTests
     [InlineData("IAuthorizationPolicy<T>", "T a, ", "[RequirePolicy(\"tenant\", 1)]")]
     public void ClosedClassDerivedFromAGenericBase_Works(string baseInterface, string parameter, string requirement)
     {
-        var (diagnostics, errors, generated) = Run(Compile(Prelude + $$"""
+        var (diagnostics, errors, generated, _) = Run(Compile(Prelude + $$"""
             public abstract class TenantPolicyBase<T> : {{baseInterface}}
             {
                 public ValueTask<UnitResult<AuthorizationFailure>> EvaluateAsync(ISecurityContext ctx, {{parameter}}CancellationToken ct = default)
@@ -168,15 +177,16 @@ public sealed class RejectedPolicyTests
             public sealed record NeedsTenant(int Id);
             """).AddReferences(library.ToMetadataReference());
 
-        var (diagnostics, errors, generated) = Run(app);
+        var (diagnostics, errors, generated, _) = Run(app);
 
         Assert.True(errors.Length == 0, string.Join("\n", errors));
         Assert.Equal("ZAUTH010", Assert.Single(diagnostics).Id);
         Assert.DoesNotContain("TenantPolicy", generated, StringComparison.Ordinal);
-        Assert.DoesNotContain("NeedsTenant", generated, StringComparison.Ordinal);
+        Assert.Contains("\"Policy 'tenant' was rejected", generated, StringComparison.Ordinal);
     }
 
-    private static (ImmutableArray<Diagnostic> Diagnostics, string[] Errors, string Generated) Run(CSharpCompilation compilation)
+    // The assembly is null when the compilation does not compile.
+    private static (ImmutableArray<Diagnostic> Diagnostics, string[] Errors, string Generated, Assembly? Assembly) Run(CSharpCompilation compilation)
     {
         CSharpGeneratorDriver.Create(new PolicyRegistryGenerator().AsSourceGenerator())
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
@@ -186,7 +196,18 @@ public sealed class RejectedPolicyTests
             .Select(d => d.ToString())
             .ToArray();
         var generated = string.Concat(output.SyntaxTrees.Skip(compilation.SyntaxTrees.Length).Select(t => t.ToString()));
-        return (diagnostics, errors, generated);
+        using var image = new MemoryStream();
+        var assembly = output.Emit(image).Success ? Assembly.Load(image.ToArray()) : null;
+        return (diagnostics, errors, generated, assembly);
+    }
+
+    private static async Task<UnitResult<AuthorizationFailure>> EvaluateAuthorizer(Assembly assembly, string authorizerName)
+    {
+        var type = assembly.GetType("ZeroAlloc.Authorization.Generated." + authorizerName, throwOnError: true)!;
+        // A denying authorizer resolves nothing, so it needs no service provider.
+        var authorizer = Activator.CreateInstance(type, [null])!;
+        var pending = type.GetMethod("EvaluateAsync")!.Invoke(authorizer, [AnonymousSecurityContext.Instance, CancellationToken.None]);
+        return await (ValueTask<UnitResult<AuthorizationFailure>>)pending!;
     }
 
     private static CSharpCompilation Compile(string source) =>

@@ -229,7 +229,7 @@ internal static class PolicySymbolWalker
     }
 
     // A rejected policy keeps its name, so the requests that use it are not reported as naming an
-    // unknown policy too. It is never registered, and those requests get no authorizer.
+    // unknown policy too. It is never registered, and the authorizers of those requests deny.
     private static PolicyDiscovery Rejected(
         string fqn,
         string policyName,

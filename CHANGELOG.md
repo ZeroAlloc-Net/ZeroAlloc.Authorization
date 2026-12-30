@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v3.0.1...v3.0.2) (2026-12-30)
+
+
+### Performance Improvements
+
+* type generated policy locals as the policy class, gate generated deny and pending paths ([#238](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/issues/238)) ([52decf7](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/commit/52decf74b6a6e2e3f7b0c78090fa33d5dda28920))
+
 ## [3.0.1](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v3.0.0...v3.0.1) (2026-11-22)
 
 

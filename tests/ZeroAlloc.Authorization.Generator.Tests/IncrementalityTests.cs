@@ -63,8 +63,10 @@ public sealed class IncrementalityTests
         namespace MyApp;
 
         [RequirePolicy("admin")]
-        [RequireAnyPolicy("admin", "missing")]
         public sealed record DeleteUser(int Id);
+
+        [RequireAnyPolicy("admin", "missing")]
+        public sealed record PurgeUser(int Id);
 
         [RequirePolicy("MinAge", 18)]
         public sealed record BuyBeer(int Id);
@@ -206,6 +208,7 @@ public sealed class IncrementalityTests
         // "missing" is still unknown; "admin" and "MinAge" now resolve.
         var unknown = Assert.Single(result.Diagnostics, d => string.Equals(d.Id, "ZAUTH001", StringComparison.Ordinal));
         Assert.Contains("'missing'", unknown.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains("Policy 'missing' is not defined, so this request is always denied.", Generated(result), StringComparison.Ordinal);
         // The referenced MinAge policy's type argument matches the argument the source passes.
         Assert.DoesNotContain(result.Diagnostics, d => string.Equals(d.Id, "ZAUTH007", StringComparison.Ordinal));
         Assert.Contains("__p).EvaluateAsync(ctx, 18, ct)", Generated(result), StringComparison.Ordinal);

@@ -86,20 +86,6 @@ public sealed class GeneratedCodeCompilesTests
         Assert.Contains("__p).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void NullNameArray_IsIgnored()
-    {
-        var source = Prelude + AdminPolicy + """
-            [RequireAnyPolicy(null)]
-            [RequirePolicy("Admin")]
-            public sealed record Cmd(int Id);
-            """;
-
-        var generated = RunAndCompile(source);
-
-        Assert.Contains("__p).EvaluateAsync(ctx, ct)", generated, StringComparison.Ordinal);
-    }
-
     [Theory]
     // The same policy required twice.
     [InlineData("""[RequirePolicy("Admin")] [RequirePolicy("Admin")]""", "__p_Admin_2")]

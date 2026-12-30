@@ -96,6 +96,17 @@ internal static class RequireSymbolWalker
             return Found(null);
         }
 
+        // ZAUTH011: the authorizer and its registration cannot name the request without type
+        // arguments. At the type identifier.
+        if (GenericTypes.IsGenericOrNestedInGeneric(type))
+        {
+            (diagnostics ??= new List<DiagnosticInfo>()).Add(DiagnosticInfo.Create(
+                Descriptors.RequestIsGeneric,
+                SourceLocations.Of(type, context.Compilation),
+                Fqn(type)));
+            return Found(null);
+        }
+
         var unqualified = type.ToDisplayString(new SymbolDisplayFormat(
             typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces));
         return Found(new RequireInfo(Fqn(type), SanitizeIdentifier(unqualified), new EquatableArray<RequireGroup>(groups.ToArray())));
@@ -112,7 +123,7 @@ internal static class RequireSymbolWalker
     private static void TryAddRequireGroup(AttributeData a, Compilation compilation, ref List<RequireGroup>? groups)
     {
         if (a.ConstructorArguments.Length == 0) return;
-        if (a.ConstructorArguments[0].Value is not string name || string.IsNullOrEmpty(name)) return;
+        if (NameOf(a.ConstructorArguments[0]) is not { } name) return;
 
         EquatableArray<ConstantArg>? argList = null;
         // [RequirePolicy("name", null)] passes a null array: no arguments, as the attribute sees it.
@@ -148,17 +159,21 @@ internal static class RequireSymbolWalker
     {
         var attributeLocation = SourceLocations.Of(a, compilation);
         if (a.ConstructorArguments.Length == 0) return;
-        if (a.ConstructorArguments[0].Kind != TypedConstantKind.Array || a.ConstructorArguments[0].IsNull) return;
-        var nameValues = a.ConstructorArguments[0].Values;
+        if (a.ConstructorArguments[0].Kind != TypedConstantKind.Array) return;
 
-        var names = new List<string>(nameValues.Length);
-        foreach (var v in nameValues)
+        var names = new List<string>();
+        if (!a.ConstructorArguments[0].IsNull)
         {
-            if (v.Value is string n && !string.IsNullOrEmpty(n)) names.Add(n);
+            foreach (var v in a.ConstructorArguments[0].Values)
+            {
+                if (NameOf(v) is not { } name) return;
+                names.Add(name);
+            }
         }
-        if (names.Count == 0) return;
+        // No names at all is a requirement that nothing can meet, not the absence of one.
+        if (names.Count == 0) names.Add("");
 
-        if (names.Count == 1)
+        if (names.Count == 1 && names[0].Length > 0)
         {
             (diagnostics ??= new List<DiagnosticInfo>()).Add(DiagnosticInfo.Create(
                 Descriptors.RequireAnyPolicySingleName,
@@ -173,6 +188,14 @@ internal static class RequireSymbolWalker
             new EquatableArray<EquatableArray<ConstantArg>?>(new EquatableArray<ConstantArg>?[names.Count]),
             attributeLocation));
     }
+
+    /// <summary>
+    /// The policy name an attribute argument gives. A null name counts as the empty one, which stays
+    /// a requirement: dropping it would let the request run unchecked, while an undefined name is
+    /// ZAUTH001. Null when the argument does not compile, which the compiler reports.
+    /// </summary>
+    private static string? NameOf(TypedConstant argument)
+        => argument.Kind == TypedConstantKind.Error ? null : argument.Value as string ?? "";
 
     private static string SanitizeIdentifier(string s)
     {

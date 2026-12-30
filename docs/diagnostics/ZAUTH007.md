@@ -69,5 +69,8 @@ Note that `[RequirePolicy]` arguments must be **C# attribute constants** —
 literals, enum constants, `typeof(...)`, or `null`. `DateTime.Today` or
 `new Foo()` are rejected by the C# compiler before the generator sees them.
 
+If you suppress the error, the `AuthorizerFor<T>` of the request always denies
+with `policy.deny`. The same holds for `ZAUTH001`, an unknown policy name.
+
 See [parameterized policies](../core-concepts/parameterized-policies.md)
 for the full feature reference and the arity-3 cap.

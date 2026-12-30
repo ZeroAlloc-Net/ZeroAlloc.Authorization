@@ -26,8 +26,8 @@ internal static class AuthorizerForEmitter
     }
 
     /// <summary>
-    /// ZAUTH007: the requirements <see cref="Emit"/> skips because their arguments do not fit the
-    /// policy. At the attribute.
+    /// ZAUTH007: the requirements whose arguments do not fit the policy. <see cref="Emit"/> denies
+    /// their requests. At the attribute.
     /// </summary>
     public static void ReportArgShapeMismatches(
         IReadOnlyList<RequireInfo> requires,
@@ -116,22 +116,22 @@ internal static class AuthorizerForEmitter
     }
 
     /// <summary>
-    /// A request that names a rejected policy gets an authorizer that denies. A missing one would
-    /// not do: a host takes it to mean that the request needs no policy, so the request would run
-    /// unchecked where the policy's error is suppressed.
+    /// A request with a requirement that cannot be checked, because its policy is unknown or
+    /// rejected or its arguments do not fit, gets an authorizer that denies. Skipping the
+    /// requirement, or leaving out the authorizer, which a host takes to mean that the request
+    /// needs no policy, would let the request run unchecked where the error is suppressed. The
+    /// emitters below rely on this: they only see requirements that can be checked.
     /// </summary>
     private static bool TryEmitDenial(
         StringBuilder sb,
         RequireInfo req,
         IReadOnlyDictionary<string, PolicyInfo> policiesByName)
     {
-        if (RejectedPolicyName(req, policiesByName) is not { } name) return false;
+        if (DenialReason(req, policiesByName) is not { } why) return false;
 
         const string failure = "global::ZeroAlloc.Authorization.AuthorizationFailure";
         const string result = "global::ZeroAlloc.Results.UnitResult<" + failure + ">";
-        var reason = SymbolDisplay.FormatLiteral(
-            $"Policy '{name}' was rejected by the source generator, so this request is always denied.",
-            quote: true);
+        var reason = SymbolDisplay.FormatLiteral(why + ", so this request is always denied.", quote: true);
         sb.AppendLine($"        public override global::System.Threading.Tasks.ValueTask<{result}> EvaluateAsync(");
         sb.AppendLine("            global::ZeroAlloc.Authorization.ISecurityContext ctx,");
         sb.AppendLine("            global::System.Threading.CancellationToken ct = default)");
@@ -142,20 +142,25 @@ internal static class AuthorizerForEmitter
         return true;
     }
 
-    private static string? RejectedPolicyName(RequireInfo req, IReadOnlyDictionary<string, PolicyInfo> policiesByName)
+    private static string? DenialReason(RequireInfo req, IReadOnlyDictionary<string, PolicyInfo> policiesByName)
     {
         foreach (var group in req.Groups)
         {
             foreach (var name in group.PolicyNames)
             {
-                if (policiesByName.TryGetValue(name, out var policy) && !policy.IsInstantiable) return name;
+                if (!policiesByName.TryGetValue(name, out var policy)) return $"Policy '{name}' is not defined";
+                if (!policy.IsInstantiable) return $"Policy '{name}' was rejected by the source generator";
+            }
+            foreach (var (name, _) in ArgShapeErrors(group, policiesByName))
+            {
+                return $"The arguments of the requirement do not fit policy '{name}'";
             }
         }
         return null;
     }
 
     /// <summary>
-    /// A request with exactly one valid [RequirePolicy] returns the policy's own ValueTask, so a
+    /// A request with exactly one [RequirePolicy] returns the policy's own ValueTask, so a
     /// pending policy costs no async state machine. The outcomes of the async form are kept: a
     /// synchronous throw is a faulted ValueTask, a synchronous OperationCanceledException a
     /// canceled one that carries the original instance.
@@ -167,9 +172,8 @@ internal static class AuthorizerForEmitter
     {
         if (req.Groups.Count != 1 || req.Groups[0].Kind != RequireGroupKind.All) return false;
         var group = req.Groups[0];
-        if (!policiesByName.TryGetValue(group.PolicyNames[0], out var policy)) return false;
+        var policy = policiesByName[group.PolicyNames[0]];
         var args = group.Args[0];
-        if (ValidateArgShape(args, policy) is not null) return false;
 
         const string result = "global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>";
         var iface = PolicyInterface(policy);
@@ -216,9 +220,8 @@ internal static class AuthorizerForEmitter
         HashSet<string> locals)
     {
         var name = group.PolicyNames[0];
-        if (!policiesByName.TryGetValue(name, out var policy)) return; // ZAUTH001 will diagnose
+        var policy = policiesByName[name];
         var args = group.Args[0]; // null = parameterless; non-null = typed
-        if (ValidateArgShape(args, policy) is not null) return; // ZAUTH007 will diagnose
 
         var local = UniqueLocal(locals, Sanitize(name));
         var argList = FormatArgsForDispatch(args);
@@ -253,21 +256,13 @@ internal static class AuthorizerForEmitter
         {
             // A name listed twice is the same alternative; evaluating it once is enough.
             if (!seen.Add(name)) continue;
-            if (!policiesByName.TryGetValue(name, out var policy)) continue;
-            // [RequireAnyPolicy] only accepts parameterless policies in v2.1; ZAUTH007 diagnoses.
-            if (policy.Arity != 0) continue;
+            var policy = policiesByName[name];
             var local = UniqueLocal(locals, Sanitize(name) + "_" + groupId);
             failureLocalNames.Add(local);
             failurePolicyNames.Add(name);
             sb.AppendLine($"            {policy.FullyQualifiedTypeName} __p_{local} = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<{policy.FullyQualifiedTypeName}>(_sp);");
             sb.AppendLine($"            var __r_{local} = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_{local}).EvaluateAsync(ctx, ct).ConfigureAwait(false);");
             sb.AppendLine($"            if (__r_{local}.IsSuccess) goto __or_pass_{groupId};");
-        }
-
-        if (failureLocalNames.Count == 0)
-        {
-            sb.AppendLine($"            __or_pass_{groupId}: ;");
-            return;
         }
 
         // All-fail synthesis.

@@ -88,4 +88,15 @@ internal static class Descriptors
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);
+
+    // Not configurable: the request gets no authorizer, which a host takes to mean that it needs no
+    // policy, so with the error suppressed it would run unchecked.
+    public static readonly DiagnosticDescriptor RequestIsGeneric = new(
+        id: "ZAUTH011",
+        title: "[RequirePolicy] request type is generic",
+        messageFormat: "'{0}' requires a policy but is generic or nested in a generic type, so it can have no authorizer. Put [RequirePolicy] or [RequireAnyPolicy] on a closed, non-generic request type, for example one that derives from this one.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        customTags: WellKnownDiagnosticTags.NotConfigurable);
 }

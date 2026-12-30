@@ -214,18 +214,9 @@ internal static class PolicySymbolWalker
 
         // ZAUTH010: the generated code cannot name the class without type arguments, and a policy
         // name cannot pick them.
-        return IsGenericOrNestedInGeneric(type)
+        return GenericTypes.IsGenericOrNestedInGeneric(type)
             ? DiagnosticInfo.Create(Descriptors.PolicyIsGeneric, typeLocation, policyName, fqn)
             : null;
-    }
-
-    private static bool IsGenericOrNestedInGeneric(INamedTypeSymbol type)
-    {
-        for (var current = type; current is not null; current = current.ContainingType)
-        {
-            if (current.Arity > 0) return true;
-        }
-        return false;
     }
 
     // A rejected policy keeps its name, so the requests that use it are not reported as naming an

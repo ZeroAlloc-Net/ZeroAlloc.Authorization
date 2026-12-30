@@ -145,7 +145,7 @@ Eleven compile-time diagnostics flag wiring mistakes before runtime:
 | [`ZAUTH010`](diagnostics/ZAUTH010.md) | Error | A `[Policy]` class is generic or nested in a generic type. |
 | [`ZAUTH011`](diagnostics/ZAUTH011.md) | Error | A type with `[RequirePolicy]` or `[RequireAnyPolicy]` is generic or nested in a generic type. Cannot be suppressed. |
 
-A request whose requirement has an error is never run without the check: if you suppress the error, its `AuthorizerFor<T>` always denies with `policy.deny`.
+A request whose requirement cannot be checked never runs unchecked. If you suppress `ZAUTH001`, `ZAUTH007` or an error that rejects a policy (`ZAUTH003`, `ZAUTH004`, `ZAUTH008`, `ZAUTH010`), its `AuthorizerFor<T>` always denies with `policy.deny`. A suppressed `ZAUTH002` does not deny by itself: of two valid policies with one name, the last one found is used.
 
 ### Release tracking
 

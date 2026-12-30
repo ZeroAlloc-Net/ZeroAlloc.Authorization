@@ -238,7 +238,8 @@ public sealed class RejectedPolicyTests
     }
 
     // A requirement the generator cannot check must not be skipped: with its error suppressed the
-    // request would run without it. "admin" passes, so only the wrong requirement can deny.
+    // request would run without it. "admin" passes, so only the wrong requirement can deny. The
+    // policy with an empty name passes too: a blank requirement must not resolve to it.
     [Theory]
     [InlineData("[RequirePolicy(\"unknown\")]", "ZAUTH001", "'unknown'")]
     [InlineData("[RequirePolicy(\"admin\")] [RequirePolicy(\"unknown\")]", "ZAUTH001", "'unknown'")]
@@ -266,7 +267,10 @@ public sealed class RejectedPolicyTests
                     => new(UnitResult<AuthorizationFailure>.Success());
             }
 
-            """ + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + "\n" + requirement + "\npublic sealed record Target(int Id);"));
+            [Policy("")]
+            public sealed class NamelessPolicy : IAuthorizationPolicy
+            {
+            """ + "\n" + Evaluate + "\n}\n" + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + "\n" + requirement + "\npublic sealed record Target(int Id);"));
 
         Assert.True(errors.Length == 0, string.Join("\n", errors));
         Assert.All(diagnostics, d => Assert.Equal(id, d.Id));
@@ -276,6 +280,20 @@ public sealed class RejectedPolicyTests
         Assert.True(result.IsFailure);
         Assert.Equal(AuthorizationFailure.DefaultDenyCode, result.Error.Code);
         Assert.Contains(named, result.Error.Reason, StringComparison.Ordinal);
+    }
+
+    // The compiler reports the argument; an unknown policy '' on top would only distract.
+    [Theory]
+    [InlineData("[RequirePolicy(Missing)]")]
+    [InlineData("[RequireAnyPolicy(\"admin\", Missing)]")]
+    [InlineData("[RequireAnyPolicy(Missing)]")]
+    public void ArgumentThatDoesNotCompile_IsLeftToTheCompiler(string requirement)
+    {
+        var (diagnostics, errors, _, _) = Run(Compile(
+            Prelude + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + "\n" + requirement + "\npublic sealed record Target(int Id);"));
+
+        Assert.Empty(diagnostics);
+        Assert.Contains(errors, e => e.ToString().Contains("CS0103", StringComparison.Ordinal));
     }
 
     [Theory]

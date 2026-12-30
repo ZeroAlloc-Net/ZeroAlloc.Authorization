@@ -9,7 +9,7 @@ internal static class Descriptors
     public static readonly DiagnosticDescriptor UnknownPolicyName = new(
         id: "ZAUTH001",
         title: "Required policy name is not defined",
-        messageFormat: "Required policy '{0}' is not defined. Add [Policy(\"{0}\")] to a class implementing IAuthorizationPolicy.",
+        messageFormat: "Required policy '{0}' is not defined. Add [Policy] with that name, which cannot be empty, to a class implementing IAuthorizationPolicy.",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true);

@@ -215,13 +215,15 @@ public sealed class PolicyRegistryGenerator : IIncrementalGenerator
 
     // Build a name→info dictionary for the emitter. ZAUTH002 flags duplicates: the last one wins,
     // except that a rejected policy is never replaced by a valid one, so the requests that name it
-    // are denied whatever the order.
+    // are denied whatever the order. An empty name defines nothing: a requirement without a name must
+    // not be met by a policy that has none either.
     private static Dictionary<string, PolicyInfo> BuildPolicyByNameMap(IReadOnlyList<PolicyInfo> policies)
     {
         var byName = new Dictionary<string, PolicyInfo>(System.StringComparer.Ordinal);
         for (int i = 0; i < policies.Count; i++)
         {
             var policy = policies[i];
+            if (policy.PolicyName.Length == 0) continue;
             if (policy.IsInstantiable && byName.TryGetValue(policy.PolicyName, out var earlier) && !earlier.IsInstantiable)
             {
                 continue;

@@ -30,3 +30,11 @@ ZAUTH008 | ZeroAlloc.Authorization | Error    | [Policy] class implements multip
 Rule ID  | Category                | Severity | Notes
 ---------|-------------------------|----------|-------------------------------------------------
 ZAUTH009 | ZeroAlloc.Authorization | Warning  | Invalid ZeroAllocAuthorizationRegistration value
+
+## Release 3.0.3
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|------
+ZAUTH010 | ZeroAlloc.Authorization | Error    | [Policy] class is generic

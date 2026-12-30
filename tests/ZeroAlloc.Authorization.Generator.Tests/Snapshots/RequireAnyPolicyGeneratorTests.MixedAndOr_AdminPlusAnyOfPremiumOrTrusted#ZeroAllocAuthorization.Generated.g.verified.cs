@@ -13,16 +13,16 @@ namespace ZeroAlloc.Authorization.Generated
             global::ZeroAlloc.Authorization.ISecurityContext ctx,
             global::System.Threading.CancellationToken ct = default)
         {
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_Admin = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.AdminPolicy>(_sp);
-            var __r_Admin = await __p_Admin.EvaluateAsync(ctx, ct).ConfigureAwait(false);
+            global::MyApp.AdminPolicy __p_Admin = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.AdminPolicy>(_sp);
+            var __r_Admin = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_Admin).EvaluateAsync(ctx, ct).ConfigureAwait(false);
             if (__r_Admin.IsFailure) return __r_Admin;
 
             // OR group MyApp_ViewBillingQuery_g1
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_Premium_MyApp_ViewBillingQuery_g1 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.PremiumPolicy>(_sp);
-            var __r_Premium_MyApp_ViewBillingQuery_g1 = await __p_Premium_MyApp_ViewBillingQuery_g1.EvaluateAsync(ctx, ct).ConfigureAwait(false);
+            global::MyApp.PremiumPolicy __p_Premium_MyApp_ViewBillingQuery_g1 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.PremiumPolicy>(_sp);
+            var __r_Premium_MyApp_ViewBillingQuery_g1 = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_Premium_MyApp_ViewBillingQuery_g1).EvaluateAsync(ctx, ct).ConfigureAwait(false);
             if (__r_Premium_MyApp_ViewBillingQuery_g1.IsSuccess) goto __or_pass_MyApp_ViewBillingQuery_g1;
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_Trusted_MyApp_ViewBillingQuery_g1 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.TrustedPolicy>(_sp);
-            var __r_Trusted_MyApp_ViewBillingQuery_g1 = await __p_Trusted_MyApp_ViewBillingQuery_g1.EvaluateAsync(ctx, ct).ConfigureAwait(false);
+            global::MyApp.TrustedPolicy __p_Trusted_MyApp_ViewBillingQuery_g1 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.TrustedPolicy>(_sp);
+            var __r_Trusted_MyApp_ViewBillingQuery_g1 = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_Trusted_MyApp_ViewBillingQuery_g1).EvaluateAsync(ctx, ct).ConfigureAwait(false);
             if (__r_Trusted_MyApp_ViewBillingQuery_g1.IsSuccess) goto __or_pass_MyApp_ViewBillingQuery_g1;
             return global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>.Failure(
                 new global::ZeroAlloc.Authorization.AuthorizationFailure(

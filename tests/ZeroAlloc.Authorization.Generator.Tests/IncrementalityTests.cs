@@ -200,7 +200,7 @@ public sealed class IncrementalityTests
         Assert.Contains("'missing'", unknown.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         // The referenced MinAge policy's type argument matches the argument the source passes.
         Assert.DoesNotContain(result.Diagnostics, d => string.Equals(d.Id, "ZAUTH007", StringComparison.Ordinal));
-        Assert.Contains("__p_MinAge.EvaluateAsync(ctx, 18, ct)", Generated(result), StringComparison.Ordinal);
+        Assert.Contains("__p).EvaluateAsync(ctx, 18, ct)", Generated(result), StringComparison.Ordinal);
     }
 
     [Fact]

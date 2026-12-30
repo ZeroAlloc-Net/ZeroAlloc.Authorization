@@ -9,14 +9,29 @@ namespace ZeroAlloc.Authorization.Generated
         private readonly global::System.IServiceProvider _sp;
         public GeneratedAuthorizerFor_MyApp_DeleteUser(global::System.IServiceProvider sp) => _sp = sp;
 
-        public override async global::System.Threading.Tasks.ValueTask<global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>> EvaluateAsync(
+        public override global::System.Threading.Tasks.ValueTask<global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>> EvaluateAsync(
             global::ZeroAlloc.Authorization.ISecurityContext ctx,
             global::System.Threading.CancellationToken ct = default)
         {
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_admin = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.AdminPolicy>(_sp);
-            var __r_admin = await __p_admin.EvaluateAsync(ctx, ct).ConfigureAwait(false);
-            if (__r_admin.IsFailure) return __r_admin;
-            return global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>.Success();
+            try
+            {
+                global::MyApp.AdminPolicy __p = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.AdminPolicy>(_sp);
+                return ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p).EvaluateAsync(ctx, ct);
+            }
+            catch (global::System.OperationCanceledException __oce)
+            {
+                return __Canceled(__oce);
+            }
+            catch (global::System.Exception __ex)
+            {
+                return global::System.Threading.Tasks.ValueTask.FromException<global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>>(__ex);
+            }
+        }
+
+        private static async global::System.Threading.Tasks.ValueTask<global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>> __Canceled(global::System.OperationCanceledException ex)
+        {
+            await global::System.Threading.Tasks.Task.CompletedTask.ConfigureAwait(false);
+            throw ex;
         }
     }
 

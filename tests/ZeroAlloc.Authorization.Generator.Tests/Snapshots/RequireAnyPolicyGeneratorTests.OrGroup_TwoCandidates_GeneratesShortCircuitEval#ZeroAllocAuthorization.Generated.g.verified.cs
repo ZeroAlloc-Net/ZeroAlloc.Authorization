@@ -15,11 +15,11 @@ namespace ZeroAlloc.Authorization.Generated
         {
 
             // OR group MyApp_ViewBillingQuery_g0
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_Premium_MyApp_ViewBillingQuery_g0 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.PremiumPolicy>(_sp);
-            var __r_Premium_MyApp_ViewBillingQuery_g0 = await __p_Premium_MyApp_ViewBillingQuery_g0.EvaluateAsync(ctx, ct).ConfigureAwait(false);
+            global::MyApp.PremiumPolicy __p_Premium_MyApp_ViewBillingQuery_g0 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.PremiumPolicy>(_sp);
+            var __r_Premium_MyApp_ViewBillingQuery_g0 = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_Premium_MyApp_ViewBillingQuery_g0).EvaluateAsync(ctx, ct).ConfigureAwait(false);
             if (__r_Premium_MyApp_ViewBillingQuery_g0.IsSuccess) goto __or_pass_MyApp_ViewBillingQuery_g0;
-            global::ZeroAlloc.Authorization.IAuthorizationPolicy __p_Trusted_MyApp_ViewBillingQuery_g0 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.TrustedPolicy>(_sp);
-            var __r_Trusted_MyApp_ViewBillingQuery_g0 = await __p_Trusted_MyApp_ViewBillingQuery_g0.EvaluateAsync(ctx, ct).ConfigureAwait(false);
+            global::MyApp.TrustedPolicy __p_Trusted_MyApp_ViewBillingQuery_g0 = global::Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<global::MyApp.TrustedPolicy>(_sp);
+            var __r_Trusted_MyApp_ViewBillingQuery_g0 = await ((global::ZeroAlloc.Authorization.IAuthorizationPolicy)__p_Trusted_MyApp_ViewBillingQuery_g0).EvaluateAsync(ctx, ct).ConfigureAwait(false);
             if (__r_Trusted_MyApp_ViewBillingQuery_g0.IsSuccess) goto __or_pass_MyApp_ViewBillingQuery_g0;
             return global::ZeroAlloc.Results.UnitResult<global::ZeroAlloc.Authorization.AuthorizationFailure>.Failure(
                 new global::ZeroAlloc.Authorization.AuthorizationFailure(

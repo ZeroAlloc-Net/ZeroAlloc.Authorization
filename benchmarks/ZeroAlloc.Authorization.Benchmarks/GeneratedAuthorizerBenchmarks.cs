@@ -9,7 +9,9 @@ namespace ZeroAlloc.Authorization.Benchmarks;
 /// <summary>
 /// Measures the generator-emitted <see cref="AuthorizerFor{TRequest}"/> dispatch, which is what
 /// a host actually calls, rather than a hand-written policy. The scope and authorizers are
-/// resolved once in setup, so each benchmark measures only <c>EvaluateAsync</c>.
+/// resolved once in setup, so each benchmark measures only <c>EvaluateAsync</c>. The baseline is a
+/// hand-written call on a policy held in a field, so the other rows show what the generated
+/// dispatch adds over calling the policy directly.
 /// </summary>
 [MemoryDiagnoser(displayGenColumns: false)]
 public class GeneratedAuthorizerBenchmarks
@@ -20,6 +22,7 @@ public class GeneratedAuthorizerBenchmarks
     private AuthorizerFor<BenchAnyOfRequest> _anyOf = null!;
     private AuthorizerFor<BenchMinAgeRequest> _parameterized = null!;
     private readonly BenchAgedContext _adult = new("alice", 21);
+    private readonly BenchAllowPolicy _policy = new();
 
     [GlobalSetup]
     public void Setup()
@@ -41,6 +44,10 @@ public class GeneratedAuthorizerBenchmarks
     }
 
     [Benchmark(Baseline = true)]
+    public ValueTask<UnitResult<AuthorizationFailure>> HandWritten_PolicyInField()
+        => ((IAuthorizationPolicy)_policy).EvaluateAsync(AnonymousSecurityContext.Instance);
+
+    [Benchmark]
     public ValueTask<UnitResult<AuthorizationFailure>> RequirePolicy()
         => _single.EvaluateAsync(AnonymousSecurityContext.Instance);
 

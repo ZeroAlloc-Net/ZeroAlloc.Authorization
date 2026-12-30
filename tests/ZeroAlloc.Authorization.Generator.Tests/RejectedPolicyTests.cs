@@ -185,6 +185,57 @@ public sealed class RejectedPolicyTests
         Assert.Contains("\"Policy 'tenant' was rejected", generated, StringComparison.Ordinal);
     }
 
+    // The rejected policy decides, whichever is declared first: the valid one is not the policy the
+    // request may have meant. Two of one name is ZAUTH002 as well.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RejectedPolicy_SharingItsNameWithAValidOne_StillDenies(bool rejectedFirst)
+    {
+        const string rejected = """
+
+            [Policy("tenant")]
+            public sealed class RejectedTenantPolicy { }
+
+            """;
+        const string valid = """
+
+            [Policy("tenant")]
+            public sealed class ValidTenantPolicy : IAuthorizationPolicy
+            {
+            """ + "\n" + Evaluate + "\n}\n";
+        var (diagnostics, errors, _, assembly) = Run(Compile(
+            Prelude + (rejectedFirst ? rejected + valid : valid + rejected) + """
+            [RequirePolicy("tenant")]
+            public sealed record NeedsTenant(int Id);
+            """));
+
+        Assert.True(errors.Length == 0, string.Join("\n", errors));
+        Assert.Equal(["ZAUTH002", "ZAUTH003"], diagnostics.Select(d => d.Id).Order(StringComparer.Ordinal));
+        var result = await EvaluateAuthorizer(assembly!, "GeneratedAuthorizerFor_MyApp_NeedsTenant");
+        Assert.True(result.IsFailure);
+        Assert.Equal(AuthorizationFailure.DefaultDenyCode, result.Error.Code);
+    }
+
+    // A rejected policy registers nothing, so on its own it must not bring in a registration that a
+    // project without the DI abstractions cannot compile.
+    [Theory]
+    [InlineData("public sealed class TenantPolicy { }", "ZAUTH003")]
+    [InlineData("public abstract class TenantPolicy : IAuthorizationPolicy\n{\n" + Evaluate + "\n}", "ZAUTH004")]
+    [InlineData("public sealed class TenantPolicy<T> : IAuthorizationPolicy\n{\n" + Evaluate + "\n}", "ZAUTH010")]
+    public void OnlyARejectedPolicy_WithoutDependencyInjection_EmitsNothing(string policy, string id)
+    {
+        var compilation = Compile(Prelude + "[Policy(\"tenant\")]\n" + policy);
+        compilation = compilation.RemoveReferences(compilation.References.Where(
+            r => Path.GetFileName(r.Display!).StartsWith("Microsoft.Extensions.DependencyInjection", StringComparison.Ordinal)));
+
+        var (diagnostics, errors, generated, _) = Run(compilation);
+
+        Assert.Equal(id, Assert.Single(diagnostics).Id);
+        Assert.True(errors.Length == 0, string.Join("\n", errors));
+        Assert.Empty(generated);
+    }
+
     // The assembly is null when the compilation does not compile.
     private static (ImmutableArray<Diagnostic> Diagnostics, string[] Errors, string Generated, Assembly? Assembly) Run(CSharpCompilation compilation)
     {

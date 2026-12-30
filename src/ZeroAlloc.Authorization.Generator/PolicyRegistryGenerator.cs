@@ -117,7 +117,7 @@ public sealed class PolicyRegistryGenerator : IIncrementalGenerator
 
     private static void Emit(SourceProductionContext spc, EmitInput input, RegistrationEnvironment environment, RegistrationOptions options)
     {
-        var isEmpty = input.Policies.Count == 0 && input.Requires.Count == 0;
+        var isEmpty = !HasRegistrablePolicy(input.Policies) && input.Requires.Count == 0;
         if (isEmpty && (!environment.HasDependencyInjection || environment.ReferencedRegistrationExists)) return;
 
         var authorizers = AuthorizerForEmitter.Emit(input.Requires, BuildPolicyByNameMap(input.Policies));
@@ -203,13 +203,30 @@ public sealed class PolicyRegistryGenerator : IIncrementalGenerator
         }
     }
 
-    // Build a name→info dictionary for the emitter (last-write-wins for duplicates; ZAUTH002 flags them).
+    // A rejected policy is only kept for its name and registers nothing.
+    private static bool HasRegistrablePolicy(EquatableArray<PolicyInfo> policies)
+    {
+        for (int i = 0; i < policies.Count; i++)
+        {
+            if (policies[i].IsInstantiable) return true;
+        }
+        return false;
+    }
+
+    // Build a name→info dictionary for the emitter. ZAUTH002 flags duplicates: the last one wins,
+    // except that a rejected policy is never replaced by a valid one, so the requests that name it
+    // are denied whatever the order.
     private static Dictionary<string, PolicyInfo> BuildPolicyByNameMap(IReadOnlyList<PolicyInfo> policies)
     {
         var byName = new Dictionary<string, PolicyInfo>(System.StringComparer.Ordinal);
         for (int i = 0; i < policies.Count; i++)
         {
-            byName[policies[i].PolicyName] = policies[i];
+            var policy = policies[i];
+            if (policy.IsInstantiable && byName.TryGetValue(policy.PolicyName, out var earlier) && !earlier.IsInstantiable)
+            {
+                continue;
+            }
+            byName[policy.PolicyName] = policy;
         }
         return byName;
     }

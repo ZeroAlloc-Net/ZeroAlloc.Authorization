@@ -52,4 +52,4 @@ public sealed class OrderTenantPolicy : TenantPolicy<Order>;
 The `AuthorizerFor<T>` of a request that names a policy the generator rejected,
 with this error or with `ZAUTH003`, `ZAUTH004` or `ZAUTH008`, always denies. If
 you suppress the error, the request is refused with `policy.deny` rather than
-run without the check.
+run without the check. That also holds when a valid policy has the same name.

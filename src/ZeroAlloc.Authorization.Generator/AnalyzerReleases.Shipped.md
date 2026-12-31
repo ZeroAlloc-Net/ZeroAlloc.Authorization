@@ -38,3 +38,11 @@ ZAUTH009 | ZeroAlloc.Authorization | Warning  | Invalid ZeroAllocAuthorizationRe
 Rule ID | Category | Severity | Notes
 --------|----------|----------|------
 ZAUTH010 | ZeroAlloc.Authorization | Error    | [Policy] class is generic
+
+## Release 3.0.4
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|------
+ZAUTH011 | ZeroAlloc.Authorization | Error    | [RequirePolicy] request type is generic

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.4](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v3.0.3...v3.0.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* deny a request whose policy requirement cannot be checked ([#254](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/issues/254)) ([ead2f3d](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/commit/ead2f3d025334bff19595aba2db35e3527907f24))
+
 ## [3.0.3](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/compare/v3.0.2...v3.0.3) (2026-12-30)
 
 

@@ -12,7 +12,7 @@ Source-generated authorization policies for any .NET host — policy names check
 ## Why ZeroAlloc.Authorization
 
 - **0 B per authorization check.** `AllocationGate` tests assert exact budgets on every run on the generated authorizers: 0 B for the allow and deny paths of single and chained policies, a parameterized policy and an any-of group where a policy allows. An any-of group where every policy denies allocates its combined reason string (128 B), and a policy that has not completed costs 192 B for the async state machine, except on a request with a single `[RequirePolicy]`, which returns the policy's own task at 0 B.
-- **A typo is a build error, not a 403 in production.** Requiring a policy name that no `[Policy]` declares fails the build (`ZAUTH001`); nine generator diagnostics in total catch wiring mistakes at compile time.
+- **A typo is a build error, not a 403 in production.** Requiring a policy name that no `[Policy]` declares fails the build (`ZAUTH001`); eleven generator diagnostics in total catch wiring mistakes at compile time.
 - **No reflection, works under NativeAOT and trimming.** The bundled generator emits one dispatcher per request type plus the DI registrations. The library builds with `IsAotCompatible`, and CI publishes and runs a `PublishAot=true` sample on every run.
 - **Not tied to ASP.NET Core.** Policies see a small `ISecurityContext` (id, roles, claims). Mediators, agent tool calls and your own dispatchers can all evaluate the same policies.
 
@@ -88,7 +88,7 @@ the reference. See [Host integration](https://github.com/ZeroAlloc-Net/ZeroAlloc
 - **Mediator integration:** [ZeroAlloc.Mediator.Authorization](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mediator/tree/main/src/ZeroAlloc.Mediator.Authorization) runs these policies as a pipeline behavior before the handler of any request that carries `[RequirePolicy]`.
 - **Used by** [AI.Sentinel](https://github.com/MarcelRoozekrans/AI.Sentinel) for tool-call authorization of `IChatClient`-based agents.
 
-Diagnostics `ZAUTH001`–`ZAUTH010` are listed in [Getting started](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/docs/getting-started.md#generator-diagnostics).
+Diagnostics `ZAUTH001`–`ZAUTH011` are listed in [Getting started](https://github.com/ZeroAlloc-Net/ZeroAlloc.Authorization/blob/main/docs/getting-started.md#generator-diagnostics).
 
 ## Performance
 

@@ -124,11 +124,11 @@ public ValueTask<UnitResult<AuthorizationFailure>> EvaluateAsync(
 
 ## Generator diagnostics
 
-The generator emits ten compile-time diagnostics to catch wiring mistakes before they hit production:
+The generator emits eleven compile-time diagnostics to catch wiring mistakes before they hit production:
 
 | ID | Fires when |
 |---|---|
-| `ZAUTH001` | `[RequirePolicy("X")]` references a policy name with no matching `[Policy("X")]` in this compilation or referenced assemblies. |
+| `ZAUTH001` | `[RequirePolicy("X")]` references a policy name with no matching `[Policy("X")]` in this compilation or referenced assemblies. An empty or null name, or `[RequireAnyPolicy]` without names, counts as such a name. |
 | `ZAUTH002` | Two `[Policy("X")]` declarations use the same name. |
 | `ZAUTH003` | `[Policy]`-decorated class does not implement `IAuthorizationPolicy`. |
 | `ZAUTH004` | `[Policy]`-decorated class is abstract or static (cannot be instantiated by DI). |
@@ -138,6 +138,7 @@ The generator emits ten compile-time diagnostics to catch wiring mistakes before
 | [`ZAUTH008`](diagnostics/ZAUTH008.md) | A `[Policy]` class implements more than one `IAuthorizationPolicy` variant. |
 | [`ZAUTH009`](diagnostics/ZAUTH009.md) | The `ZeroAllocAuthorizationRegistration` MSBuild property is neither `public` nor `internal`. Warning. |
 | [`ZAUTH010`](diagnostics/ZAUTH010.md) | A `[Policy]` class is generic or nested in a generic type. |
+| [`ZAUTH011`](diagnostics/ZAUTH011.md) | A type with `[RequirePolicy]` or `[RequireAnyPolicy]` is generic or nested in a generic type. Cannot be suppressed. |
 
 ## Next
 

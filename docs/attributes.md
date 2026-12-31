@@ -74,7 +74,7 @@ public sealed class RequirePolicyAttribute : Attribute
 | `PolicyName` | `string` | Required. Non-null, non-empty. Must match a `[Policy("...")]` `Name` discoverable from the consumer's compilation or referenced assemblies. The generator emits `ZAUTH001` if the name has no match. |
 | `PolicyArgs` | `object?[]?` | v2.1. Optional compile-time-constant arguments forwarded to a parameterized `IAuthorizationPolicy<T1...>` policy (arity 1–3). The generator validates arg shape at compile time and emits `ZAUTH007` on arity or type mismatch. Constants only — `DateTime.Today` or `new Foo()` are rejected by the C# compiler. See [parameterized policies](core-concepts/parameterized-policies.md). |
 
-Targets **classes and structs only**. Methods, interfaces, delegates, and primitives are rejected — the generator emits `ZAUTH005` if `[RequirePolicy]` is placed on any non-class/non-struct target. `AllowMultiple = true` — stacking `[RequirePolicy]` declarations is supported, and the generator emits a dispatcher that requires every named policy to allow (conjunction). `Inherited = false` — derived request types do not inherit the requirement; redeclare on each request type that needs it.
+Targets **classes and structs only**. Methods, interfaces, delegates, and primitives are rejected — the generator emits `ZAUTH005` if `[RequirePolicy]` is placed on any non-class/non-struct target. A generic request type, or one nested in a generic type, emits [`ZAUTH011`](diagnostics/ZAUTH011.md). `AllowMultiple = true` — stacking `[RequirePolicy]` declarations is supported, and the generator emits a dispatcher that requires every named policy to allow (conjunction). `Inherited = false` — derived request types do not inherit the requirement; redeclare on each request type that needs it.
 
 ```csharp
 [RequirePolicy("AdminOnly")]
@@ -129,11 +129,11 @@ See [OR composition](core-concepts/or-composition.md).
 
 ## Generator diagnostics
 
-Ten compile-time diagnostics flag wiring mistakes before runtime:
+Eleven compile-time diagnostics flag wiring mistakes before runtime:
 
 | ID | Severity | Fires when |
 |---|---|---|
-| `ZAUTH001` | Error | `[RequirePolicy("X")]` references a policy name with no matching `[Policy("X")]`. |
+| `ZAUTH001` | Error | `[RequirePolicy("X")]` references a policy name with no matching `[Policy("X")]`. An empty or null name, or `[RequireAnyPolicy]` without names, counts as such a name. |
 | `ZAUTH002` | Error | Two `[Policy("X")]` declarations share the same name. |
 | `ZAUTH003` | Error | A `[Policy]`-decorated class does not implement `IAuthorizationPolicy`. |
 | `ZAUTH004` | Error | A `[Policy]`-decorated class is abstract or static. |
@@ -143,6 +143,9 @@ Ten compile-time diagnostics flag wiring mistakes before runtime:
 | [`ZAUTH008`](diagnostics/ZAUTH008.md) | Error | A `[Policy]` class implements multiple `IAuthorizationPolicy` variants. |
 | [`ZAUTH009`](diagnostics/ZAUTH009.md) | Warning | The `ZeroAllocAuthorizationRegistration` MSBuild property is neither `public` nor `internal`. |
 | [`ZAUTH010`](diagnostics/ZAUTH010.md) | Error | A `[Policy]` class is generic or nested in a generic type. |
+| [`ZAUTH011`](diagnostics/ZAUTH011.md) | Error | A type with `[RequirePolicy]` or `[RequireAnyPolicy]` is generic or nested in a generic type. Cannot be suppressed. |
+
+A request whose requirement cannot be checked never runs unchecked. If you suppress `ZAUTH001`, `ZAUTH007` or an error that rejects a policy (`ZAUTH003`, `ZAUTH004`, `ZAUTH008`, `ZAUTH010`), its `AuthorizerFor<T>` always denies with `policy.deny`. A suppressed `ZAUTH002` does not deny by itself: of two valid policies with one name, the last one found is used.
 
 ### Release tracking
 

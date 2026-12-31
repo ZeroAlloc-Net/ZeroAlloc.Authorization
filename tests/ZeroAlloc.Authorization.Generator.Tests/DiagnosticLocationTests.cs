@@ -97,6 +97,11 @@ public sealed class DiagnosticLocationTests
         public sealed class [|TenantPolicy|]<T> : IAuthorizationPolicy
         {
         """ + "\n" + Evaluate + "\n}\n")]
+    // ZAUTH011: the request type identifier.
+    [InlineData("ZAUTH011", Prelude + AdminPolicy + """
+        [RequirePolicy("admin")]
+        public sealed record [|Cmd|]<T>(T Id);
+        """)]
     public void Diagnostic_IsReportedAtItsSourceLocation(string id, string markedSource)
     {
         var (source, spans) = Unmark(markedSource);

@@ -10,7 +10,8 @@ namespace ZeroAlloc.Authorization.Generator.Tests;
 /// <summary>
 /// A [Policy] class the generator rejects gets its own error and nothing else: the generated code
 /// still compiles, the policy is not registered, the authorizer of a request that needs it denies,
-/// and its name is not reported as unknown.
+/// and its name is not reported as unknown. A request whose own requirement is wrong is denied the
+/// same way, and one that can have no authorizer is an error that cannot be suppressed.
 /// </summary>
 public sealed class RejectedPolicyTests
 {
@@ -234,6 +235,115 @@ public sealed class RejectedPolicyTests
         Assert.Equal(id, Assert.Single(diagnostics).Id);
         Assert.True(errors.Length == 0, string.Join("\n", errors));
         Assert.Empty(generated);
+    }
+
+    // A requirement the generator cannot check must not be skipped: with its error suppressed the
+    // request would run without it. "admin" passes, so only the wrong requirement can deny. The
+    // policy with an empty name passes too: a blank requirement must not resolve to it.
+    [Theory]
+    [InlineData("[RequirePolicy(\"unknown\")]", "ZAUTH001", "'unknown'")]
+    [InlineData("[RequirePolicy(\"admin\")] [RequirePolicy(\"unknown\")]", "ZAUTH001", "'unknown'")]
+    [InlineData("[RequireAnyPolicy(\"unknown\", \"missing\")]", "ZAUTH001", "'unknown'")]
+    [InlineData("[RequireAnyPolicy(\"admin\", \"unknown\")]", "ZAUTH001", "'unknown'")]
+    [InlineData("[RequirePolicy(\"\")]", "ZAUTH001", "''")]
+    [InlineData("[RequirePolicy(null!)]", "ZAUTH001", "''")]
+    [InlineData("[RequirePolicy(\"admin\")] [RequirePolicy(\"\")]", "ZAUTH001", "''")]
+    [InlineData("[RequireAnyPolicy]", "ZAUTH001", "''")]
+    [InlineData("[RequireAnyPolicy(null!)]", "ZAUTH001", "''")]
+    [InlineData("[RequirePolicy(\"admin\")] [RequireAnyPolicy(null!)]", "ZAUTH001", "''")]
+    [InlineData("[RequireAnyPolicy(\"\", \"\")]", "ZAUTH001", "''")]
+    [InlineData("[RequireAnyPolicy(\"admin\", null!)]", "ZAUTH001", "''")]
+    [InlineData("[RequirePolicy(\"admin\", 1)]", "ZAUTH007", "'admin'")]
+    [InlineData("[RequirePolicy(\"age\")]", "ZAUTH007", "'age'")]
+    [InlineData("[RequirePolicy(\"admin\")] [RequirePolicy(\"age\", \"18\")]", "ZAUTH007", "'age'")]
+    [InlineData("[RequireAnyPolicy(\"admin\", \"age\")]", "ZAUTH007", "'age'")]
+    public async Task RequirementThatCannotBeChecked_IsDenied(string requirement, string id, string named)
+    {
+        var (diagnostics, errors, generated, assembly) = Run(Compile(Prelude + """
+            [Policy("age")]
+            public sealed class AgePolicy : IAuthorizationPolicy<int>
+            {
+                public ValueTask<UnitResult<AuthorizationFailure>> EvaluateAsync(ISecurityContext ctx, int a, CancellationToken ct = default)
+                    => new(UnitResult<AuthorizationFailure>.Success());
+            }
+
+            [Policy("")]
+            public sealed class NamelessPolicy : IAuthorizationPolicy
+            {
+            """ + "\n" + Evaluate + "\n}\n" + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + "\n" + requirement + "\npublic sealed record Target(int Id);"));
+
+        Assert.True(errors.Length == 0, string.Join("\n", errors));
+        Assert.All(diagnostics, d => Assert.Equal(id, d.Id));
+        Assert.NotEmpty(diagnostics);
+        Assert.Contains("AuthorizerFor<global::MyApp.Target>, ", generated, StringComparison.Ordinal);
+        var result = await EvaluateAuthorizer(assembly!, "GeneratedAuthorizerFor_MyApp_Target");
+        Assert.True(result.IsFailure);
+        Assert.Equal(AuthorizationFailure.DefaultDenyCode, result.Error.Code);
+        Assert.Contains(named, result.Error.Reason, StringComparison.Ordinal);
+    }
+
+    // The compiler reports the argument; an unknown policy '' on top would only distract.
+    [Theory]
+    [InlineData("[RequirePolicy(Missing)]")]
+    [InlineData("[RequireAnyPolicy(\"admin\", Missing)]")]
+    [InlineData("[RequireAnyPolicy(Missing)]")]
+    public void ArgumentThatDoesNotCompile_IsLeftToTheCompiler(string requirement)
+    {
+        var (diagnostics, errors, _, _) = Run(Compile(
+            Prelude + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + "\n" + requirement + "\npublic sealed record Target(int Id);"));
+
+        Assert.Empty(diagnostics);
+        Assert.Contains(errors, e => e.ToString().Contains("CS0103", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("[RequirePolicy(\"admin\")] public sealed record Cmd<T>(T Id);")]
+    [InlineData("[RequireAnyPolicy(\"admin\", \"admin\")] public sealed record Cmd<T>(T Id);")]
+    [InlineData("public static class Outer<T> { public static class Middle { [RequirePolicy(\"admin\")] public sealed record Cmd(int Id); } }")]
+    public void GenericRequest_ReportsZAUTH011Only(string request)
+    {
+        var (diagnostics, errors, generated, _) = Run(Compile(Prelude + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + "\n" + request));
+
+        Assert.True(errors.Length == 0, string.Join("\n", errors));
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ZAUTH011", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.DoesNotContain("Cmd", generated, StringComparison.Ordinal);
+        Assert.Contains("class GeneratedAuthorizerFor_MyApp_NeedsAdmin", generated, StringComparison.Ordinal);
+    }
+
+    // A generic request gets no authorizer, which a host takes to mean that it needs no policy. So
+    // the error has to stop the build however it is configured.
+    [Fact]
+    public void ZAUTH011_CannotBeSuppressed()
+    {
+        var compilation = Compile("#pragma warning disable ZAUTH011\n" + Prelude + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal)
+            + "\n[RequirePolicy(\"admin\")] public sealed record Cmd<T>(T Id);");
+        compilation = compilation.WithOptions(compilation.Options.WithSpecificDiagnosticOptions(
+            [new KeyValuePair<string, ReportDiagnostic>("ZAUTH011", ReportDiagnostic.Suppress)]));
+
+        var (diagnostics, _, _, _) = Run(compilation);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ZAUTH011", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.False(diagnostic.IsSuppressed);
+    }
+
+    [Fact]
+    public void ClosedRequestDerivedFromAGenericBase_Works()
+    {
+        var (diagnostics, errors, generated, _) = Run(Compile(Prelude + Requests.Replace("\"tenant\"", "\"admin\"", StringComparison.Ordinal) + """
+
+            public abstract record Cmd<T>(T Id);
+
+            [RequirePolicy("admin")]
+            public sealed record IntCmd(int Id) : Cmd<int>(Id);
+            """));
+
+        Assert.Empty(diagnostics);
+        Assert.True(errors.Length == 0, string.Join("\n", errors));
+        Assert.Contains("class GeneratedAuthorizerFor_MyApp_IntCmd", generated, StringComparison.Ordinal);
     }
 
     // The assembly is null when the compilation does not compile.
